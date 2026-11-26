@@ -1,13 +1,20 @@
 import { useResumeSelector, useResumeState, useResumeStore } from '@entities/resume';
 import { useUIState } from '@entities/ui';
+import { createDefaultWorkspace } from '@entities/workspace';
 import { RESUME_STORE_PERSIST_KEY, UI_STORE_PERSIST_KEY } from '@shared/lib/storage';
 import { useEffect, useState } from 'react';
 
 export type LocalSaveStatus = 'checking' | 'ready' | 'saving' | 'saved' | 'error';
 
-const matchesPersistedState = (key: string, expected: Record<string, unknown>): boolean => {
+const defaultWorkspace = createDefaultWorkspace();
+
+const matchesPersistedState = (
+  key: string,
+  expected: Record<string, unknown>,
+  missingStateMatches = false,
+): boolean => {
   const raw = globalThis.localStorage.getItem(key);
-  if (!raw) return false;
+  if (!raw) return missingStateMatches;
   const envelope = JSON.parse(raw) as { state?: unknown };
   if (!envelope.state || typeof envelope.state !== 'object') return false;
   const state = envelope.state as Record<string, unknown>;
@@ -39,11 +46,13 @@ export const useLocalSaveStatus = (): LocalSaveStatus => {
           resume,
           activeSections,
         });
-        const uiMatches = matchesPersistedState(UI_STORE_PERSIST_KEY, {
-          theme,
-          templateId,
-          customTemplates,
-        });
+        const uiMatches = matchesPersistedState(
+          UI_STORE_PERSIST_KEY,
+          { theme, templateId, customTemplates },
+          theme === defaultWorkspace.theme &&
+            templateId === defaultWorkspace.templateId &&
+            JSON.stringify(customTemplates) === JSON.stringify(defaultWorkspace.customTemplates),
+        );
 
         if (resumeMatches && uiMatches) {
           setStatus('saved');

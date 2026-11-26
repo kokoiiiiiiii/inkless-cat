@@ -188,7 +188,10 @@ test('Focus Preview returns focus, selection, and scroll to the editor', async (
 
   await page.getByTestId('pc-preview-focus').click();
   await expect(summary).toBeHidden();
-  await page.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await page
+    .getByTestId('pc-preview-pane')
+    .getByRole('button', { name: '继续编辑', exact: true })
+    .click();
   await expectRestoredEditorState();
 });
 
@@ -264,6 +267,7 @@ test('canonical personal editing updates the real preview and survives reload', 
   page,
 }) => {
   await openStudio(page);
+  expect(await page.evaluate((key) => localStorage.getItem(key), UI_STORE_PERSIST_KEY)).toBeNull();
   const initial = await exportWorkspaceFromStudio(page);
   const name = 'PC-D1 Canonical Candidate';
   const email = 'pc-d1@example.test';
@@ -296,6 +300,7 @@ test('canonical personal editing updates the real preview and survives reload', 
   await expect(preview).toContainText(email);
   await expect(preview).toContainText(summary);
   await expect(page.getByTestId('pc-save-status')).toHaveAttribute('data-save-state', 'saved');
+  expect(await page.evaluate((key) => localStorage.getItem(key), UI_STORE_PERSIST_KEY)).toBeNull();
 
   const updated = await exportWorkspaceFromStudio(page);
   expect(updated.resume).toEqual({

@@ -1846,13 +1846,7 @@ if (pcStudioEnabled) {
     expect(
       reloadStoreOperations.filter((operation) => operation.key === RESUME_STORE_PERSIST_KEY),
     ).toEqual([]);
-    expect(reloadUIOperations).toHaveLength(1);
-    expect(reloadUIOperations[0]?.method).toBe('setItem');
-    expect(classifyStorageOperation(reloadUIOperations[0]!)).toBe('LEGITIMATE_REHYDRATION');
-    expect(reloadUIOperations[0]?.callStack).toMatch(/hydrate|rehydrat/iu);
-    expect(reloadUIOperations[0]?.businessFieldsChanged).toBe(false);
-    expect(reloadUIOperations[0]?.previousValue).not.toBeNull();
-    expect(reloadUIOperations[0]?.nextValue).toBe(reloadUIOperations[0]?.previousValue);
+    expect(reloadUIOperations).toEqual([]);
     expect(
       postReloadOperations.filter((operation) =>
         [RESUME_STORE_PERSIST_KEY, UI_STORE_PERSIST_KEY].includes(operation.key ?? ''),
