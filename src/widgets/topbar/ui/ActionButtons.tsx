@@ -4,6 +4,7 @@ import { type Locale, useI18n } from '@shared/i18n';
 import { LazyChunkBoundary } from '@shared/ui/LazyChunkBoundary';
 import type { ChangeEvent, RefObject } from 'react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { baseButtonClass, primaryButtonClass } from './constants';
 
@@ -97,6 +98,8 @@ const ActionButtons = ({
     const dialog = dialogRef.current;
     if (!dialog) return;
     const localeTrigger = localeTriggerRef.current;
+    const previousBodyOverflow = document.body.style.overflow;
+    let isComposing = false;
 
     const getFocusableElements = () => [
       ...dialog.querySelectorAll<HTMLElement>(
@@ -104,9 +107,18 @@ const ActionButtons = ({
       ),
     ];
     getFocusableElements()[0]?.focus();
+    document.body.style.overflow = 'hidden';
+
+    const handleCompositionStart = () => {
+      isComposing = true;
+    };
+    const handleCompositionEnd = () => {
+      isComposing = false;
+    };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (event.isComposing || event.keyCode === 229 || isComposing) return;
         event.preventDefault();
         setPendingLocale(null);
         return;
@@ -118,6 +130,9 @@ const ActionButtons = ({
       const last = focusableElements.at(-1);
       if (!first || !last) {
         event.preventDefault();
+      } else if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
       } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
@@ -127,9 +142,14 @@ const ActionButtons = ({
       }
     };
 
+    document.addEventListener('compositionstart', handleCompositionStart, true);
+    document.addEventListener('compositionend', handleCompositionEnd, true);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      document.removeEventListener('compositionstart', handleCompositionStart, true);
+      document.removeEventListener('compositionend', handleCompositionEnd, true);
       document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousBodyOverflow;
       localeTrigger?.focus();
     };
   }, [pendingLocale]);
@@ -232,58 +252,60 @@ const ActionButtons = ({
             </Suspense>
           </LazyChunkBoundary>
         )}
-        {pendingLocale && (
-          <div
-            ref={dialogRef}
-            className="fixed inset-0 z-50 flex min-h-dvh items-center justify-center bg-slate-900/50 px-4 py-6 backdrop-blur-xs dark:bg-slate-900/70 sm:px-6"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="locale-dialog-title"
-            aria-describedby="locale-dialog-description"
-          >
-            <div className="relative w-full max-w-md translate-y-6 rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-2xl transition-transform dark:border-slate-700 dark:bg-slate-900 sm:translate-y-4 lg:translate-y-2">
-              <h3
-                id="locale-dialog-title"
-                className="text-lg font-semibold text-slate-900 dark:text-white"
+        {pendingLocale &&
+          createPortal(
+            <div className="fixed inset-0 z-[60] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-900/50 px-4 py-6 backdrop-blur-xs dark:bg-slate-900/70 sm:px-6">
+              <div
+                ref={dialogRef}
+                className="relative my-auto max-h-[calc(100dvh-2.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="locale-dialog-title"
+                aria-describedby="locale-dialog-description"
               >
-                {translateWithFallback('topbar.langSwitch.title', '切换语言')}
-              </h3>
-              <p
-                id="locale-dialog-description"
-                className="mt-2 text-sm text-slate-600 dark:text-slate-300"
-              >
-                {t('topbar.langSwitch.description', {
-                  language: targetLocaleName || localeNameFallback,
-                })}
-              </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <button
-                  type="button"
-                  className="flex-1 rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:text-slate-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-300 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500"
-                  onClick={handleLanguageOnly}
+                <h3
+                  id="locale-dialog-title"
+                  className="text-lg font-semibold text-slate-900 dark:text-white"
                 >
-                  {translateWithFallback('topbar.langSwitch.languageOnly', '仅切换语言')}
-                </button>
-                <button
-                  type="button"
-                  className="flex-1 rounded-full bg-brand-500 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-brand-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-300"
-                  onClick={handleLoadTemplate}
+                  {translateWithFallback('topbar.langSwitch.title', '切换语言')}
+                </h3>
+                <p
+                  id="locale-dialog-description"
+                  className="mt-2 text-sm text-slate-600 dark:text-slate-300"
                 >
-                  {t('topbar.langSwitch.loadTemplate', {
+                  {t('topbar.langSwitch.description', {
                     language: targetLocaleName || localeNameFallback,
                   })}
+                </p>
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    className="flex-1 rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:text-slate-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-300 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500"
+                    onClick={handleLanguageOnly}
+                  >
+                    {translateWithFallback('topbar.langSwitch.languageOnly', '仅切换语言')}
+                  </button>
+                  <button
+                    type="button"
+                    className="flex-1 rounded-full bg-brand-500 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-brand-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-300"
+                    onClick={handleLoadTemplate}
+                  >
+                    {t('topbar.langSwitch.loadTemplate', {
+                      language: targetLocaleName || localeNameFallback,
+                    })}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="mt-4 text-sm font-medium text-slate-400 transition hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                  onClick={closeLocaleDialog}
+                >
+                  {t('common.cancel')}
                 </button>
               </div>
-              <button
-                type="button"
-                className="mt-4 text-sm font-medium text-slate-400 transition hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
-                onClick={closeLocaleDialog}
-              >
-                {t('common.cancel')}
-              </button>
-            </div>
-          </div>
-        )}
+            </div>,
+            document.body,
+          )}
       </>
     </AIResumeInterviewProvider>
   );

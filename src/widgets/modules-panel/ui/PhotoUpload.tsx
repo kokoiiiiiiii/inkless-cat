@@ -3,10 +3,11 @@ import { createAppError } from '@shared/lib/errors';
 import { MAX_IMAGE_DIMENSION, MAX_IMAGE_FILE_BYTES, MAX_IMAGE_PIXELS } from '@shared/lib/limits';
 import { normalizePhotoDataUrl } from '@shared/lib/urls';
 import { useAppFeedback } from '@shared/ui/feedback';
-import { ChangeEvent, CSSProperties, useRef } from 'react';
+import { ChangeEvent, CSSProperties, useEffect, useRef } from 'react';
 
 type PhotoUploadProps = {
   value?: string;
+  candidateName?: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
   size?: number;
@@ -21,6 +22,7 @@ const clearButtonClass =
 
 const PhotoUpload = ({
   value,
+  candidateName,
   onChange,
   onFocus,
   size = 144,
@@ -29,7 +31,28 @@ const PhotoUpload = ({
   const { t } = useI18n();
   const { showError } = useAppFeedback();
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const isMountedRef = useRef(true);
+  const uploadSeqRef = useRef(0);
+  const activeReaderRef = useRef<FileReader | null>(null);
   const photoSource = normalizePhotoDataUrl(value);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      uploadSeqRef.current += 1;
+      activeReaderRef.current?.abort();
+      activeReaderRef.current = null;
+    };
+  }, []);
+
+  const clearInput = () => {
+    if (inputRef.current) {
+      inputRef.current.value = '';
+    }
+  };
+
+  const isCurrentUpload = (seq: number) => isMountedRef.current && uploadSeqRef.current === seq;
 
   const handleSelect = () => {
     inputRef.current?.click();
@@ -37,32 +60,60 @@ const PhotoUpload = ({
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const { files } = event.target;
-    const file = files && files[0];
+    const file = files?.[0];
     if (!file) return;
 
+    uploadSeqRef.current += 1;
+    const seq = uploadSeqRef.current;
+    activeReaderRef.current?.abort();
+    activeReaderRef.current = null;
+
     if (file.size > MAX_IMAGE_FILE_BYTES) {
-      showError(createAppError('FILE_TOO_LARGE', t('modules.personal.photo.errors.oversize')));
-      event.target.value = '';
+      showError(
+        createAppError('FILE_TOO_LARGE', t('modules.personal.photo.errors.oversize'), {
+          details: { messageKey: 'modules.personal.photo.errors.oversize' },
+        }),
+      );
+      clearInput();
       return;
     }
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
-      showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.type')));
-      event.target.value = '';
+      showError(
+        createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.type'), {
+          details: { messageKey: 'modules.personal.photo.errors.type' },
+        }),
+      );
+      clearInput();
       return;
     }
 
     const reader = new FileReader();
+    activeReaderRef.current = reader;
+
+    const reportReadError = () => {
+      if (!isCurrentUpload(seq)) return;
+      activeReaderRef.current = null;
+      showError(
+        createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read'), {
+          details: { messageKey: 'modules.personal.photo.errors.read' },
+        }),
+      );
+      clearInput();
+    };
+
     reader.addEventListener('load', () => {
+      if (!isCurrentUpload(seq)) return;
+      activeReaderRef.current = null;
       const dataUrl =
         typeof reader.result === 'string' ? normalizePhotoDataUrl(reader.result) : undefined;
       if (!dataUrl) {
-        showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-        event.target.value = '';
+        reportReadError();
         return;
       }
 
       const image = new Image();
       image.addEventListener('load', () => {
+        if (!isCurrentUpload(seq)) return;
         const hasValidDimensions =
           image.naturalWidth > 0 &&
           image.naturalHeight > 0 &&
@@ -73,30 +124,24 @@ const PhotoUpload = ({
           onChange(dataUrl);
         } else {
           showError(
-            createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.dimensions')),
+            createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.dimensions'), {
+              details: { messageKey: 'modules.personal.photo.errors.dimensions' },
+            }),
           );
         }
-        event.target.value = '';
+        clearInput();
       });
       image.addEventListener('error', () => {
-        showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-        event.target.value = '';
+        reportReadError();
       });
       image.src = dataUrl;
     });
-    reader.onerror = () => {
-      showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-      event.target.value = '';
-    };
-    reader.onabort = () => {
-      showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-      event.target.value = '';
-    };
+    reader.onerror = reportReadError;
+    reader.onabort = reportReadError;
     try {
       reader.readAsDataURL(file);
     } catch {
-      showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-      event.target.value = '';
+      reportReadError();
     }
   };
 
@@ -108,6 +153,10 @@ const PhotoUpload = ({
     width: `${size}px`,
     height: `${size}px`,
   };
+  const trimmedCandidateName = candidateName?.trim();
+  const photoAlt = trimmedCandidateName
+    ? t('modules.personal.photo.alt', { name: trimmedCandidateName })
+    : t('preview.candidatePhoto');
 
   return (
     <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-slate-300/80 bg-slate-50/80 p-5 text-center inset-shadow-sm inset-shadow-slate-200/60 dark:border-slate-700/70 dark:bg-slate-900/60 dark:inset-shadow-none">
@@ -116,11 +165,7 @@ const PhotoUpload = ({
         style={boxStyle}
       >
         {photoSource ? (
-          <img
-            src={photoSource}
-            alt={t('modules.personal.photo.alt', { name: 'candidate' })}
-            className="h-full w-full object-cover"
-          />
+          <img src={photoSource} alt={photoAlt} className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500">
             <svg
@@ -157,6 +202,10 @@ const PhotoUpload = ({
             type="button"
             className={clearButtonClass}
             onClick={() => {
+              uploadSeqRef.current += 1;
+              activeReaderRef.current?.abort();
+              activeReaderRef.current = null;
+              clearInput();
               onFocus?.();
               onChange('');
             }}

@@ -1,6 +1,6 @@
 import { useI18n } from '@shared/i18n';
 import { LazyChunkBoundary } from '@shared/ui/LazyChunkBoundary';
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import { AIResumeInterviewContext } from './AIResumeInterviewContext';
@@ -12,7 +12,6 @@ type AIResumeInterviewProviderProps = {
   children: ReactNode;
   provider: AIInterviewProviderClient;
   onOpenProviderSettings: () => void;
-  settingsTriggerRef?: RefObject<HTMLButtonElement | null>;
 };
 
 export const AIResumeInterviewProvider = ({
@@ -26,6 +25,7 @@ export const AIResumeInterviewProvider = ({
   const [isPreparing, setIsPreparing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const openerRef = useRef<HTMLButtonElement | null>(null);
+  const suppressCloseFocusRestoreRef = useRef(false);
 
   const loadAndOpen = useCallback(async () => {
     if (!openerRef.current) return;
@@ -33,6 +33,7 @@ export const AIResumeInterviewProvider = ({
     setLoadFailed(false);
     try {
       await loadAIInterviewTranslations();
+      suppressCloseFocusRestoreRef.current = false;
       setRuntimeCreated(true);
       setOpen(true);
     } catch {
@@ -44,15 +45,20 @@ export const AIResumeInterviewProvider = ({
 
   const launch = useCallback(
     (opener: HTMLButtonElement) => {
+      suppressCloseFocusRestoreRef.current = false;
       openerRef.current = opener;
       void loadAndOpen();
     },
     [loadAndOpen],
   );
 
-  const pause = useCallback(() => setOpen(false), []);
+  const pause = useCallback(() => {
+    suppressCloseFocusRestoreRef.current = false;
+    setOpen(false);
+  }, []);
 
   const openSettings = useCallback(() => {
+    suppressCloseFocusRestoreRef.current = true;
     setOpen(false);
     onOpenProviderSettings();
   }, [onOpenProviderSettings]);
@@ -107,6 +113,7 @@ export const AIResumeInterviewProvider = ({
               open={open}
               provider={provider}
               openerRef={openerRef}
+              suppressCloseFocusRestoreRef={suppressCloseFocusRestoreRef}
               onPause={pause}
               onOpenProviderSettings={openSettings}
             />

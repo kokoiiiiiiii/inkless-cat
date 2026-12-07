@@ -13,6 +13,7 @@ export const labelMap: Record<string, string> = {
   details: 'modules.resume.labels.details',
   name: 'modules.resume.labels.name',
   summary: 'modules.resume.labels.summary',
+  highlights: 'modules.resume.labels.highlights',
   link: 'modules.resume.labels.link',
   title: 'modules.resume.labels.title',
   items: 'modules.resume.labels.items',

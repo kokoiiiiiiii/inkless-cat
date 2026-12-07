@@ -259,7 +259,7 @@ export const buildResumePolishRequest = (
 
 const extractProtectedTokens = (text: string): string[] => {
   const protectedTerms = (text.match(/[A-Za-z0-9.+#/-]+/gu) ?? []).flatMap((rawToken) => {
-    const token = rawToken.replace(/[./-]+$/u, '');
+    const token = rawToken.replaceAll(/^[./-]+|[./-]+$/gu, '');
     if (!token) return [];
     const normalized = token.toLowerCase();
     const isNamedTerm =
@@ -275,12 +275,16 @@ const extractProtectedTokens = (text: string): string[] => {
       ? [token]
       : [];
   });
+  const currencyAndPercentages =
+    text
+      .match(/(?:[$€£¥￥]\s*\d[\d,.]*|\d[\d,.]*\s*[%％])/gu)
+      ?.map((token) => token.replaceAll(/\s+/gu, '')) ?? [];
   const urls = text.match(/(?:https?:\/\/|www\.)[^\s]+/giu) ?? [];
   const chineseQuantities =
     text.match(
       /(?:百分之[零〇一二两三四五六七八九十百千万亿点]+|[零〇一二两三四五六七八九十百千万亿点]+(?:%|％|成|倍|万人|人|名|个|项|家|套|次|年|月|周|天|级|元|万|亿))/gu,
     ) ?? [];
-  return [...protectedTerms, ...urls, ...chineseQuantities].sort();
+  return [...protectedTerms, ...currencyAndPercentages, ...urls, ...chineseQuantities].sort();
 };
 
 const normalizeForFormattingCheck = (text: string): string =>
@@ -469,7 +473,8 @@ export const parseResumePolishResponse = (
     if (!field) return { ok: false, error: 'item_mismatch' };
     if (
       /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/u.test(suggestion.text) ||
-      (!field.allowLineBreaks && /[\r\n]/u.test(suggestion.text))
+      (!field.allowLineBreaks && /[\r\n]/u.test(suggestion.text)) ||
+      field.fixedPrefix.length + suggestion.text.length > MAX_RESUME_TEXT_LENGTH
     ) {
       return { ok: false, error: 'invalid_text' };
     }

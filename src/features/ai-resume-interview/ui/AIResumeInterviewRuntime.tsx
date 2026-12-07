@@ -1,5 +1,10 @@
 import { useI18n } from '@shared/i18n';
-import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
+import type {
+  FormEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  MutableRefObject,
+  RefObject,
+} from 'react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -22,6 +27,7 @@ type AIResumeInterviewRuntimeProps = {
   open: boolean;
   provider: AIInterviewProviderClient;
   openerRef: RefObject<HTMLButtonElement | null>;
+  suppressCloseFocusRestoreRef?: MutableRefObject<boolean>;
   onPause: () => void;
   onOpenProviderSettings: () => void;
 };
@@ -49,6 +55,7 @@ const AIResumeInterviewRuntime = ({
   open,
   provider,
   openerRef,
+  suppressCloseFocusRestoreRef,
   onPause,
   onOpenProviderSettings,
 }: AIResumeInterviewRuntimeProps) => {
@@ -57,6 +64,7 @@ const AIResumeInterviewRuntime = ({
   const { session, progress } = controller;
   const factsController = useResumeFacts(session, provider, locale);
   const cancelPendingEdit = controller.cancelEditAnswer;
+  const localSuppressCloseFocusRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const confirmationDialogRef = useRef<HTMLElement | null>(null);
   const interviewPaneRef = useRef<HTMLElement | null>(null);
@@ -101,22 +109,31 @@ const AIResumeInterviewRuntime = ({
   const launchProviderSettings = onOpenProviderSettings;
 
   const closeAndPause = useCallback(() => {
+    if (suppressCloseFocusRestoreRef) suppressCloseFocusRestoreRef.current = false;
+    localSuppressCloseFocusRef.current = false;
     pauseInterview();
     setActiveConfirmation(null);
     onPause();
-  }, [onPause, pauseInterview]);
+  }, [onPause, pauseInterview, suppressCloseFocusRestoreRef]);
   const openProviderSettings = useCallback(() => {
+    if (suppressCloseFocusRestoreRef) suppressCloseFocusRestoreRef.current = true;
+    localSuppressCloseFocusRef.current = true;
     pauseInterview();
+    setActiveConfirmation(null);
     launchProviderSettings();
-  }, [launchProviderSettings, pauseInterview]);
+  }, [launchProviderSettings, pauseInterview, suppressCloseFocusRestoreRef]);
 
   useEffect(() => {
     if (!open) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
     const opener = openerRef.current;
+    localSuppressCloseFocusRef.current = false;
+    if (suppressCloseFocusRestoreRef) suppressCloseFocusRestoreRef.current = false;
     let composing = false;
-    const previousBodyOverflow = document.body.style.overflow;
+    const storedPreviousOverflow = document.body.dataset.inklessPrevBodyOverflow;
+    delete document.body.dataset.inklessPrevBodyOverflow;
+    const previousBodyOverflow = storedPreviousOverflow ?? document.body.style.overflow;
     const focusableSelector =
       'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
     const getFocusable = (scope: HTMLElement) =>
@@ -181,10 +198,19 @@ const AIResumeInterviewRuntime = ({
       document.removeEventListener('compositionstart', handleCompositionStart, true);
       document.removeEventListener('compositionend', handleCompositionEnd, true);
       document.removeEventListener('keydown', handleKeyDown, true);
-      document.body.style.overflow = previousBodyOverflow;
-      opener?.focus();
+      const handingOffToSettings = Boolean(
+        suppressCloseFocusRestoreRef?.current || localSuppressCloseFocusRef.current,
+      );
+      if (suppressCloseFocusRestoreRef) suppressCloseFocusRestoreRef.current = false;
+      localSuppressCloseFocusRef.current = false;
+      if (handingOffToSettings) {
+        document.body.dataset.inklessPrevBodyOverflow = previousBodyOverflow;
+      } else {
+        document.body.style.overflow = previousBodyOverflow;
+        opener?.focus();
+      }
     };
-  }, [cancelPendingEdit, closeAndPause, open, openerRef]);
+  }, [cancelPendingEdit, closeAndPause, open, openerRef, suppressCloseFocusRestoreRef]);
 
   useEffect(() => {
     if (activeConfirmation) {
@@ -239,9 +265,11 @@ const AIResumeInterviewRuntime = ({
     }));
   }, [session]);
 
+  const answerDraftOverBudget = controller.answerDraft.length > MAX_INTERVIEW_ANSWER_CODE_UNITS;
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canAnswer || controller.answerDraft.length > MAX_INTERVIEW_ANSWER_CODE_UNITS) return;
+    if (!canAnswer || answerDraftOverBudget || answerDraftLimitExceeded) return;
     controller.submitAnswer();
   };
 
@@ -267,8 +295,6 @@ const AIResumeInterviewRuntime = ({
     controller.setAnswerDraft(value);
   };
 
-  const answerDraftOverBudget = controller.answerDraft.length > MAX_INTERVIEW_ANSWER_CODE_UNITS;
-
   const handleAnswerKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     if (
       event.key === 'Enter' &&
@@ -278,7 +304,9 @@ const AIResumeInterviewRuntime = ({
       event.nativeEvent.keyCode !== 229
     ) {
       event.preventDefault();
-      if (canAnswer) controller.submitAnswer();
+      if (canAnswer && !answerDraftOverBudget && !answerDraftLimitExceeded) {
+        controller.submitAnswer();
+      }
     }
   };
 
@@ -801,10 +829,10 @@ const AIResumeInterviewRuntime = ({
               {t('aiInterview.subtitle')}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              className="hidden min-h-10 rounded-full px-3 text-xs font-medium text-slate-600 underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-slate-300 sm:inline-flex"
+              className="inline-flex min-h-10 items-center rounded-full px-2.5 text-xs font-medium text-slate-600 underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-slate-300 sm:px-3"
               onClick={openProviderSettings}
             >
               {t('aiInterview.configureProvider')}

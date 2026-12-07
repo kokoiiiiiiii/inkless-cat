@@ -336,4 +336,70 @@ describe('Chat Completions SSE parser', () => {
     expect(error).toMatchObject({ code: 'stream_interrupted', message: 'stream_interrupted' });
     expect(String(error)).not.toContain('private response text');
   });
+
+  it('supports Azure OpenAI prompt_filter_results and content_filter metadata chunks', async () => {
+    const body = [
+      `data: ${JSON.stringify({
+        choices: [],
+        prompt_filter_results: [
+          { prompt_index: 0, content_filter_results: { hate: { filtered: false } } },
+        ],
+      })}\n\n`,
+      choiceEvent({
+        index: 0,
+        delta: { role: 'assistant', content: 'Azure ' },
+        content_filter_results: { hate: { filtered: false } },
+        content_filter_offsets: { check_offset: 0, start_offset: 0, end_offset: 6 },
+      }),
+      choiceEvent({
+        index: 0,
+        delta: { content: 'OK' },
+        finish_reason: 'stop',
+        content_filter_results: { hate: { filtered: false } },
+      }),
+      done,
+    ].join('');
+    await expect(parse([encoder.encode(body)])).resolves.toMatchObject({ content: 'Azure OK' });
+  });
+
+  it('supports OpenRouter native_finish_reason, role: null, and reasoning_details', async () => {
+    const body = [
+      choiceEvent({
+        index: 0,
+        delta: { role: null, reasoning_details: [{ type: 'reasoning.text', text: 'thinking' }] },
+        native_finish_reason: null,
+      }),
+      choiceEvent({
+        index: 0,
+        delta: { role: null, content: 'OpenRouter text' },
+        finish_reason: 'stop',
+        native_finish_reason: 'stop',
+      }),
+      done,
+    ].join('');
+    await expect(parse([encoder.encode(body)])).resolves.toMatchObject({
+      content: 'OpenRouter text',
+    });
+  });
+
+  it('supports vLLM stop_reason and matched_stop/seed/token_ids metadata', async () => {
+    const body = [
+      choiceEvent({
+        index: 0,
+        delta: { content: 'vLLM text' },
+        stop_reason: null,
+        token_ids: [101, 102],
+        seed: 42,
+      }),
+      choiceEvent({
+        index: 0,
+        delta: {},
+        finish_reason: 'stop',
+        stop_reason: '<|eot_id|>',
+        matched_stop: 128_009,
+      }),
+      done,
+    ].join('');
+    await expect(parse([encoder.encode(body)])).resolves.toMatchObject({ content: 'vLLM text' });
+  });
 });

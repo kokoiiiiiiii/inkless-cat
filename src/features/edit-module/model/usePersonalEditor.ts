@@ -48,7 +48,11 @@ export const usePersonalEditor = (
   const { showError } = useAppFeedback();
   const reportLimitExceeded = useCallback(
     (limit: number) =>
-      showError(createAppError('LIMIT_EXCEEDED', t('common.errors.limitExceeded', { limit }))),
+      showError(
+        createAppError('LIMIT_EXCEEDED', t('common.errors.limitExceeded', { limit }), {
+          details: { limit },
+        }),
+      ),
     [showError, t],
   );
   const personalSettings = useMemo<PersonalSettings>(

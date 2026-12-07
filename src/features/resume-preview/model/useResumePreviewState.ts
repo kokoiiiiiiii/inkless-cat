@@ -2,6 +2,7 @@ import { sectionOrder } from '@entities/module';
 import type { ResumeCustomSection, ResumeData } from '@entities/resume';
 import { resolveCustomTemplateTheme, type TemplateTheme } from '@entities/template';
 import { useI18n } from '@shared/i18n';
+import { normalizePhotoDataUrl } from '@shared/lib/urls';
 import type { CSSProperties } from 'react';
 import { useCallback, useMemo } from 'react';
 
@@ -110,7 +111,7 @@ export const useResumePreviewState = ({
   const photoSize = clampPhotoSize(Number(personalSettingsRaw.photoSize) || 120);
   const photoPosition: 'left' | 'right' =
     personalSettingsRaw.photoPosition === 'left' ? 'left' : 'right';
-  const shouldShowPhoto = showPhoto && Boolean(personal.photo);
+  const shouldShowPhoto = showPhoto && Boolean(normalizePhotoDataUrl(personal.photo));
 
   const extras = useMemo(
     () =>

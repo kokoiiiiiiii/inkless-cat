@@ -28,6 +28,7 @@ import {
   type ResumePolishSuggestion,
 } from '../model/resumeGenerationPolish';
 import type { AIInterviewProviderClient, InterviewSession } from '../model/types';
+import InterviewListTextarea from './InterviewListTextarea';
 
 type ResumeGenerationPanelProps = {
   session: InterviewSession | null;
@@ -230,23 +231,49 @@ const ResumeGenerationPanel = ({
     setPolishSuggestions([]);
   }, [sessionId, setMessage]);
 
+  const previousPolishResetKeyRef = useRef({
+    basisKey,
+    providerConfiguration: provider.configuration,
+    providerStreamComplete: provider.streamComplete,
+  });
+
   useEffect(() => {
+    const prev = previousPolishResetKeyRef.current;
+    const contextChanged =
+      prev.basisKey !== basisKey ||
+      prev.providerConfiguration !== provider.configuration ||
+      prev.providerStreamComplete !== provider.streamComplete;
+    previousPolishResetKeyRef.current = {
+      basisKey,
+      providerConfiguration: provider.configuration,
+      providerStreamComplete: provider.streamComplete,
+    };
+
     const active = activePolishRequestRef.current;
-    if (!active) return;
     const current = currentPolishContextRef.current;
-    if (
-      active.basisKey === current.basisKey &&
-      active.draftFingerprint === current.draftFingerprint &&
-      active.providerConfiguration === current.providerConfiguration &&
-      active.providerStreamComplete === current.providerStreamComplete
-    ) {
+    const activeInvalidated =
+      active !== null &&
+      (active.basisKey !== current.basisKey ||
+        active.draftFingerprint !== current.draftFingerprint ||
+        active.providerConfiguration !== current.providerConfiguration ||
+        active.providerStreamComplete !== current.providerStreamComplete);
+
+    if (activeInvalidated && active) {
+      active.controller.abort();
+      activePolishRequestRef.current = null;
+      setShowPolishReview(false);
+      setPolishSuggestions([]);
+      setPolishState('cancelled');
+      setPolishError(t('aiInterview.generation.polishCancelled'));
       return;
     }
-    active.controller.abort();
-    activePolishRequestRef.current = null;
-    setPolishSuggestions([]);
-    setPolishState('cancelled');
-    setPolishError(t('aiInterview.generation.polishCancelled'));
+
+    if (contextChanged) {
+      setShowPolishReview(false);
+      setPolishSuggestions([]);
+      setPolishState('idle');
+      setPolishError(null);
+    }
   }, [basisKey, draftFingerprint, provider.configuration, provider.streamComplete, t]);
 
   useEffect(() => {
@@ -262,13 +289,6 @@ const ResumeGenerationPanel = ({
     provider.configuration,
     provider.streamComplete,
   ]);
-
-  useEffect(() => {
-    setShowPolishReview(false);
-    setPolishSuggestions([]);
-    setPolishState('idle');
-    setPolishError(null);
-  }, [basisKey, provider.configuration, provider.streamComplete]);
 
   useEffect(() => {
     if (active) return;
@@ -456,19 +476,15 @@ const ResumeGenerationPanel = ({
           }
         : current,
     );
-    setPolishSuggestions((current) => {
-      const remaining = current.filter((item) => item.id !== suggestion.id);
-      if (remaining.length === 0) setPolishState('idle');
-      return remaining;
-    });
+    const remaining = polishSuggestions.filter((item) => item.id !== suggestion.id);
+    setPolishSuggestions(remaining);
+    if (remaining.length === 0) setPolishState('idle');
   };
 
   const dismissPolishSuggestion = (suggestionId: string) => {
-    setPolishSuggestions((current) => {
-      const remaining = current.filter((item) => item.id !== suggestionId);
-      if (remaining.length === 0) setPolishState('idle');
-      return remaining;
-    });
+    const remaining = polishSuggestions.filter((item) => item.id !== suggestionId);
+    setPolishSuggestions(remaining);
+    if (remaining.length === 0) setPolishState('idle');
   };
 
   const getPolishFieldLabel = (field: ResumePolishSuggestion | (typeof polishFields)[number]) =>
@@ -484,29 +500,41 @@ const ResumeGenerationPanel = ({
 
   const setExperienceField = (
     index: number,
-    key: 'company' | 'role' | 'location' | 'startDate' | 'endDate' | 'highlights',
+    key: 'company' | 'role' | 'location' | 'startDate' | 'endDate',
     value: string,
   ) =>
     updateDraft((resume) => ({
       ...resume,
       experience: resume.experience.map((item, itemIndex) =>
-        itemIndex === index
-          ? { ...item, [key]: key === 'highlights' ? splitLines(value) : value }
-          : item,
+        itemIndex === index ? { ...item, [key]: value } : item,
+      ),
+    }));
+
+  const setExperienceHighlights = (index: number, items: string[]) =>
+    updateDraft((resume) => ({
+      ...resume,
+      experience: resume.experience.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, highlights: items } : item,
       ),
     }));
 
   const setProjectField = (
     index: number,
-    key: 'name' | 'role' | 'summary' | 'link' | 'highlights',
+    key: 'name' | 'role' | 'summary' | 'link',
     value: string,
   ) =>
     updateDraft((resume) => ({
       ...resume,
       projects: resume.projects.map((item, itemIndex) =>
-        itemIndex === index
-          ? { ...item, [key]: key === 'highlights' ? splitLines(value) : value }
-          : item,
+        itemIndex === index ? { ...item, [key]: value } : item,
+      ),
+    }));
+
+  const setProjectHighlights = (index: number, items: string[]) =>
+    updateDraft((resume) => ({
+      ...resume,
+      projects: resume.projects.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, highlights: items } : item,
       ),
     }));
 
@@ -522,12 +550,10 @@ const ResumeGenerationPanel = ({
       ),
     }));
 
-  const setSkills = (value: string) =>
+  const setSkills = (items: string[]) =>
     updateDraft((resume) => ({
       ...resume,
-      skills: value.trim()
-        ? [{ id: resume.skills[0]?.id ?? 'generated-skills', items: splitLines(value) }]
-        : [],
+      skills: items.length > 0 ? [{ id: resume.skills[0]?.id ?? 'generated-skills', items }] : [],
     }));
 
   const openReplacementConfirmation = () => {
@@ -600,6 +626,11 @@ const ResumeGenerationPanel = ({
     clearReplacementConfirmation();
   };
 
+  const skillItems = useMemo(
+    () => draft?.resume.skills.flatMap((group) => group.items) ?? [],
+    [draft],
+  );
+
   const editField = (
     label: string,
     value: string | undefined,
@@ -623,6 +654,19 @@ const ResumeGenerationPanel = ({
           onChange={(event) => onChange(event.target.value)}
         />
       )}
+    </label>
+  );
+
+  const editListField = (
+    label: string,
+    items: string[],
+    onCommit: (items: string[]) => void,
+    description?: string,
+  ) => (
+    <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+      <span>{label}</span>
+      {description && <span className="text-[11px] font-normal text-slate-500">{description}</span>}
+      <InterviewListTextarea className={textAreaClass} items={items} onCommit={onCommit} />
     </label>
   );
 
@@ -1037,11 +1081,10 @@ const ResumeGenerationPanel = ({
                 {editField(t('aiInterview.generation.fields.endDate'), item.endDate, (value) =>
                   setExperienceField(index, 'endDate', value),
                 )}
-                {editField(
+                {editListField(
                   t('aiInterview.generation.fields.highlights'),
-                  item.highlights.join('\n'),
-                  (value) => setExperienceField(index, 'highlights', value),
-                  true,
+                  item.highlights,
+                  (items) => setExperienceHighlights(index, items),
                   t('aiInterview.generation.responsibilityBoundary'),
                 )}
               </fieldset>
@@ -1069,11 +1112,10 @@ const ResumeGenerationPanel = ({
                   (value) => setProjectField(index, 'summary', value),
                   true,
                 )}
-                {editField(
+                {editListField(
                   t('aiInterview.generation.fields.highlights'),
-                  item.highlights.join('\n'),
-                  (value) => setProjectField(index, 'highlights', value),
-                  true,
+                  item.highlights,
+                  (items) => setProjectHighlights(index, items),
                   t('aiInterview.generation.responsibilityBoundary'),
                 )}
               </fieldset>
@@ -1106,12 +1148,7 @@ const ResumeGenerationPanel = ({
                 )}
               </fieldset>
             ))}
-            {editField(
-              t('aiInterview.generation.fields.skills'),
-              draft.resume.skills.flatMap((group) => group.items).join('\n'),
-              setSkills,
-              true,
-            )}
+            {editListField(t('aiInterview.generation.fields.skills'), skillItems, setSkills)}
           </details>
 
           {hasCurrentReplacementConfirmation ? (
@@ -1168,12 +1205,6 @@ const ResumeGenerationPanel = ({
     </section>
   );
 };
-
-const splitLines = (value: string): string[] =>
-  value
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
 
 const getMissingFields = (resume: ResumeData, translate: (key: string) => string): string[] => {
   const missing: string[] = [];

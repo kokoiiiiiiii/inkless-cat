@@ -202,7 +202,7 @@ export const AIProviderProvider = ({
 
   const saveForSession = useCallback(() => {
     const currentForm = formRef.current;
-    const config = { baseUrl: currentForm.baseUrl, model: currentForm.model };
+    const config = { baseUrl: currentForm.baseUrl.trim(), model: currentForm.model.trim() };
     const credentials = { apiKey: currentForm.apiKey };
 
     try {

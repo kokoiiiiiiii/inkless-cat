@@ -20,6 +20,7 @@ export const template = {
     namePlaceholder: '自定义模板',
     unnamedName: '未命名模板',
     descriptionPlaceholder: '模板用途说明',
+    defaultDescription: '用户自定义模板',
   },
   validation: {
     nameRequired: '模板名称不能为空；已恢复上一个有效名称。',

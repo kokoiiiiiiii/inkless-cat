@@ -1,10 +1,15 @@
-import { I18nProvider } from '@shared/i18n';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createEmptyResume, deriveSectionsFromResume, useResumeStore } from '@entities/resume';
+import { AIProviderProvider } from '@features/ai-provider-settings';
+import { I18nProvider, useI18n } from '@shared/i18n';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import AIProviderSettingsDialog from '../../ai-provider-settings/ui/AIProviderSettingsDialog';
+import { AIResumeInterviewProvider } from '../model/AIResumeInterviewProvider';
 import type { AIInterviewProviderClient } from '../model/types';
 import AIResumeInterviewRuntime from './AIResumeInterviewRuntime';
+import CreateResumeWithAIButton from './CreateResumeWithAIButton';
 
 const provider: AIInterviewProviderClient = {
   configuration: null,
@@ -107,5 +112,130 @@ describe('AIResumeInterviewRuntime accessibility and answer budget', () => {
     expect((submitButton as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(submitButton);
     expect(screen.queryByRole('textbox', { name: '你的回答' })).not.toBeNull();
+  });
+
+  it('blocks Enter submission when over budget or draft limit exceeded and exposes settings button on mobile', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: '打开访谈' }));
+    const dialog = screen.getByRole('dialog', { name: 'AI 智能简历访谈' });
+    const header = dialog.querySelector('header');
+    expect(header).not.toBeNull();
+    const settingsButton = within(header!).getByRole('button', { name: '打开 AI 设置' });
+    expect(settingsButton.classList.contains('hidden')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: '使用基础问题开始' }));
+    const answerBox = screen.getByRole('textbox', { name: '你的回答' });
+
+    fireEvent.change(answerBox, { target: { value: 'a'.repeat(501) } });
+    fireEvent.keyDown(answerBox, { key: 'Enter' });
+    expect((answerBox as HTMLTextAreaElement).value).toBe('a'.repeat(501));
+
+    fireEvent.change(answerBox, { target: { value: 'Valid draft' } });
+    fireEvent.change(answerBox, { target: { value: 'b'.repeat(20_001) } });
+    expect(screen.getByRole('alert').textContent).toContain('20,000');
+    fireEvent.keyDown(answerBox, { key: 'Enter' });
+    expect((answerBox as HTMLTextAreaElement).value).toBe('Valid draft');
+  });
+
+  it('preserves built/edited draft and undo state across pausing and reopening the interview', () => {
+    const existing = createEmptyResume();
+    existing.personal.fullName = 'Existing Resume';
+    useResumeStore.setState({
+      resume: existing,
+      activeSections: deriveSectionsFromResume(existing),
+      hasResumeChanges: false,
+      workspaceGeneration: 0,
+    });
+
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: '打开访谈' });
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button', { name: '使用基础问题开始' }));
+
+    const answerBox = screen.getByRole('textbox', { name: '你的回答' });
+    fireEvent.change(answerBox, { target: { value: 'Backend engineer' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送回答' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '手动整理事实' }));
+    const sourceSelect = screen.getByLabelText<HTMLSelectElement>('来源回答');
+    const sourceAnswerId = sourceSelect.options[1]?.value ?? '';
+    expect(sourceAnswerId).toBeTruthy();
+    fireEvent.change(sourceSelect, { target: { value: sourceAnswerId } });
+    fireEvent.change(screen.getByLabelText('目标岗位'), { target: { value: 'Backend engineer' } });
+    fireEvent.click(screen.getByRole('button', { name: '添加待核实事实' }));
+    fireEvent.click(screen.getByRole('button', { name: '我已核对这些字段' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '构建草稿' }));
+    fireEvent.click(screen.getByText('编辑候选简历', { exact: true }));
+    fireEvent.change(screen.getByLabelText('姓名'), { target: { value: 'Edited Candidate' } });
+    fireEvent.click(screen.getByRole('button', { name: '检查并替换当前简历' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /理解这会替换当前正式简历/u }));
+    fireEvent.click(screen.getByRole('button', { name: '确认替换正式简历' }));
+    expect(useResumeStore.getState().resume.personal.fullName).toBe('Edited Candidate');
+
+    fireEvent.click(screen.getByRole('button', { name: '暂停访谈并关闭' }));
+    expect(screen.queryByRole('dialog', { name: 'AI 智能简历访谈' })).toBeNull();
+
+    fireEvent.click(opener);
+    expect(screen.getByTestId('generated-resume-draft')).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>('姓名').value).toBe('Edited Candidate');
+    fireEvent.click(screen.getByRole('button', { name: '撤销并恢复原简历' }));
+    expect(useResumeStore.getState().resume.personal.fullName).toBe('Existing Resume');
+  });
+
+  it('hands off focus and body overflow cleanly to AIProviderSettingsDialog without stealing focus back', async () => {
+    const HandoffInner = () => {
+      const { loadAIProviderTranslations } = useI18n();
+      const [settingsOpen, setSettingsOpen] = useState(false);
+      const settingsTriggerRef = useRef<HTMLButtonElement | null>(null);
+      const openSettings = () => {
+        void loadAIProviderTranslations().then(() => setSettingsOpen(true));
+      };
+      return (
+        <AIResumeInterviewProvider provider={provider} onOpenProviderSettings={openSettings}>
+          <CreateResumeWithAIButton />
+          <button ref={settingsTriggerRef} type="button" onClick={openSettings}>
+            AI 设置
+          </button>
+          <AIProviderSettingsDialog
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            triggerRef={settingsTriggerRef}
+          />
+        </AIResumeInterviewProvider>
+      );
+    };
+
+    const HandoffHarness = () => (
+      <AIProviderProvider>
+        <I18nProvider>
+          <HandoffInner />
+        </I18nProvider>
+      </AIProviderProvider>
+    );
+
+    render(<HandoffHarness />);
+    const interviewTrigger = screen.getByRole('button', { name: 'AI 创建简历' });
+    fireEvent.click(interviewTrigger);
+
+    const interviewDialog = await waitFor(() =>
+      screen.getByRole('dialog', { name: 'AI 智能简历访谈' }),
+    );
+    expect(document.body.style.overflow).toBe('hidden');
+
+    fireEvent.click(
+      within(interviewDialog.querySelector('header')!).getByRole('button', {
+        name: '打开 AI 设置',
+      }),
+    );
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'AI 服务设置' })).toBeTruthy());
+    expect(screen.queryByRole('dialog', { name: 'AI 智能简历访谈' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'API Base URL' }));
+    expect(document.activeElement).not.toBe(interviewTrigger);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭 AI 设置' }));
+    expect(screen.queryByRole('dialog', { name: 'AI 服务设置' })).toBeNull();
+    expect(document.body.style.overflow).toBe('');
   });
 });

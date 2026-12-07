@@ -1,6 +1,7 @@
 import { createId } from '@shared/lib';
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 export type FeedbackTone = 'info' | 'success' | 'error';
 
@@ -52,11 +53,13 @@ export const useFeedbackStore = create<FeedbackStore>()((set, get) => ({
 export const useFeedbackItems = () => useFeedbackStore((state) => state.items);
 
 export const useFeedbackActions = () =>
-  useFeedbackStore((state) => ({
-    pushFeedback: state.pushFeedback,
-    dismissFeedback: state.dismissFeedback,
-    clearFeedback: state.clearFeedback,
-  }));
+  useFeedbackStore(
+    useShallow((state) => ({
+      pushFeedback: state.pushFeedback,
+      dismissFeedback: state.dismissFeedback,
+      clearFeedback: state.clearFeedback,
+    })),
+  );
 
 type FeedbackProviderProps = {
   children: ReactNode;

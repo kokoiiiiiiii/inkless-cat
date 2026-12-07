@@ -61,14 +61,31 @@ describe('ActionButtons locale dialog accessibility', () => {
     const dialog = screen.getByRole('dialog', { name: '切换语言' });
     const firstButton = screen.getByRole('button', { name: '仅切换语言' });
     const lastButton = screen.getByRole('button', { name: '取消' });
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
+    expect(document.body.style.overflow).toBe('hidden');
     expect(document.activeElement).toBe(firstButton);
 
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(lastButton);
+
+    trigger.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(firstButton);
+
+    fireEvent.compositionStart(document);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: '切换语言' })).not.toBeNull();
+    fireEvent.compositionEnd(document);
+
+    fireEvent.keyDown(document, { key: 'Escape', isComposing: true });
+    fireEvent.keyDown(document, { key: 'Escape', keyCode: 229 });
+    expect(screen.queryByRole('dialog', { name: '切换语言' })).not.toBeNull();
+
     fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(trigger);
+    expect(document.body.style.overflow).toBe('');
     expect(dialog).not.toBeNull();
   });
 });

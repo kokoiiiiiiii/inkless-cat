@@ -36,7 +36,9 @@ const AIProviderSettingsDialog = ({ open, onClose, triggerRef }: AIProviderSetti
     const dialog = dialogRef.current;
     if (!dialog) return;
     const trigger = triggerRef.current;
-    const previousBodyOverflow = document.body.style.overflow;
+    const storedPreviousOverflow = document.body.dataset.inklessPrevBodyOverflow;
+    delete document.body.dataset.inklessPrevBodyOverflow;
+    const previousBodyOverflow = storedPreviousOverflow ?? document.body.style.overflow;
     let isComposing = false;
     const focusableSelector =
       'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';

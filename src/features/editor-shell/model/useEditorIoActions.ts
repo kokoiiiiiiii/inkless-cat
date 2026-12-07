@@ -5,7 +5,7 @@ import type { AppError } from '@shared/lib/errors';
 import { isErr, type Result } from '@shared/lib/result';
 import { isBrowser } from '@shared/lib/storage';
 import { useAppFeedback } from '@shared/ui/feedback';
-import { type Dispatch, type SetStateAction, useCallback } from 'react';
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } from 'react';
 
 import { useDestructiveAction } from './useDestructiveAction';
 
@@ -35,6 +35,21 @@ export const useEditorIoActions = ({
   const { t } = useI18n();
   const { showError, showInfo, showSuccess } = useAppFeedback();
   const runDestructiveAction = useDestructiveAction();
+  const printFrameRef = useRef<number | null>(null);
+  const printTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelPendingPrint = useCallback(() => {
+    if (printFrameRef.current !== null) {
+      globalThis.cancelAnimationFrame(printFrameRef.current);
+      printFrameRef.current = null;
+    }
+    if (printTimeoutRef.current !== null) {
+      globalThis.clearTimeout(printTimeoutRef.current);
+      printTimeoutRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => cancelPendingPrint, [cancelPendingPrint]);
 
   const handleClear = useCallback(() => {
     runDestructiveAction(t('common.confirmations.clearResume'), () => {
@@ -95,19 +110,8 @@ export const useEditorIoActions = ({
     showSuccess(t('common.feedback.exportMarkdownSuccess'));
   }, [exportMarkdown, showError, showSuccess, t]);
 
-  const handlePrint = useCallback(() => {
+  const executePrint = useCallback(() => {
     try {
-      if (!isBrowser) return;
-      if (!isLargeScreen) {
-        setMobileView('preview');
-        globalThis.requestAnimationFrame(() => {
-          globalThis.setTimeout(() => {
-            globalThis.print();
-          }, 120);
-        });
-        showInfo(t('common.feedback.printStarted'));
-        return;
-      }
       globalThis.print();
     } catch (error) {
       showError({
@@ -116,7 +120,34 @@ export const useEditorIoActions = ({
         cause: error,
       });
     }
-  }, [isLargeScreen, setMobileView, showError, showInfo, t]);
+  }, [showError]);
+
+  const handlePrint = useCallback(() => {
+    if (!isBrowser) return;
+    if (!isLargeScreen) {
+      cancelPendingPrint();
+      try {
+        setMobileView('preview');
+        printFrameRef.current = globalThis.requestAnimationFrame(() => {
+          printFrameRef.current = null;
+          printTimeoutRef.current = globalThis.setTimeout(() => {
+            printTimeoutRef.current = null;
+            executePrint();
+          }, 120);
+        });
+        showInfo(t('common.feedback.printStarted'));
+      } catch (error) {
+        cancelPendingPrint();
+        showError({
+          code: 'PRINT_FAILED',
+          message: 'Failed to print the resume.',
+          cause: error,
+        });
+      }
+      return;
+    }
+    executePrint();
+  }, [cancelPendingPrint, executePrint, isLargeScreen, setMobileView, showError, showInfo, t]);
 
   return {
     handleClear,

@@ -47,7 +47,11 @@ export const PersonalHeader = ({
   const photoSource = normalizePhotoDataUrl(personal.photo);
 
   return (
-    <div className={cn('flex flex-col gap-6 pb-6', variant.divider)} style={themeStyles.divider}>
+    <div
+      ref={(node) => registerSectionRef?.('personal', '__section__', node)}
+      className={cn('flex flex-col gap-6 pb-6', variant.divider)}
+      style={themeStyles.divider}
+    >
       <div className="flex flex-col gap-6">
         <div
           className={cn(
@@ -91,7 +95,11 @@ export const PersonalHeader = ({
           <div className={cn('text-sm', variant.metaWrapper)} style={themeStyles.muted}>
             <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 print:grid-cols-2">
               {contactItems.map((item) => (
-                <div key={item.id} className="grid grid-cols-[auto_1fr] items-baseline gap-x-2">
+                <div
+                  key={item.id}
+                  ref={(node) => registerSectionRef?.('personal', item.id, node)}
+                  className="grid grid-cols-[auto_1fr] items-baseline gap-x-2"
+                >
                   <dt className={cn('font-medium', variant.metaLabel)} style={themeStyles.heading}>
                     {item.label}
                   </dt>
@@ -113,7 +121,10 @@ export const PersonalHeader = ({
           variant={variant}
           headingStyle={themeStyles.heading}
         >
-          <p className={cn('text-base leading-7', variant.metaValue)} style={themeStyles.text}>
+          <p
+            className={cn('whitespace-pre-wrap text-base leading-7', variant.metaValue)}
+            style={themeStyles.text}
+          >
             {personal.summary}
           </p>
         </SectionContainer>
