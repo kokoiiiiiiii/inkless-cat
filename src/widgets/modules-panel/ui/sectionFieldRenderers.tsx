@@ -60,7 +60,7 @@ const rendererMap: Partial<Record<StandardSectionKey, SectionRenderer>> = {
       })}
     </>
   ),
-  projects: ({ input, textarea, placeholder, itemId, action }) => (
+  projects: ({ input, textarea, list, placeholder, itemId, action }) => (
     <>
       {input('name', { placeholder: placeholder('name', '项目名称') })}
       {input('role', { placeholder: placeholder('role', '角色 / 负责范围') })}
@@ -69,6 +69,11 @@ const rendererMap: Partial<Record<StandardSectionKey, SectionRenderer>> = {
         placeholder: placeholder('summary', '简要说明项目背景、亮点与成果'),
         focusId: itemId,
         action: action('summary'),
+      })}
+      {list('highlights', {
+        rows: 3,
+        placeholder: placeholder('highlights', '每行一个项目亮点或成果'),
+        focusId: itemId,
       })}
       {input('link', { placeholder: placeholder('link', 'https://项目链接（可选）') })}
     </>

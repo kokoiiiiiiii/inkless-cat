@@ -35,7 +35,7 @@ export type StandardSectionHandlers = {
     index: number,
     field: string,
     value: string,
-  ) => void;
+  ) => boolean;
   handleAddSectionItem: (section: StandardSectionKey) => void;
   handleRemoveSectionItem: (section: StandardSectionKey, index: number) => void;
 };
@@ -43,7 +43,7 @@ export type StandardSectionHandlers = {
 export type CustomSectionHandlers = {
   availableCustomSections: ResumeCustomSection[];
   handleCustomTitleChange: (sectionId: string, value: string) => void;
-  handleCustomItemsChange: (sectionId: string, value: string) => void;
+  handleCustomItemsChange: (sectionId: string, value: string) => boolean;
   handleCustomModeChange: (sectionId: string, mode: ResumeCustomSectionMode) => void;
   handleCustomFieldChange: (
     sectionId: string,

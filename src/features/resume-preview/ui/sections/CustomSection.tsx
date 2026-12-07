@@ -37,33 +37,48 @@ export const CustomSection = ({
       variant={variant}
       headingStyle={themeStyles.heading}
     >
-      {mode === 'fields' && fields.length > 0 ? (
-        <dl className="space-y-2">
-          {fields.map((field) => (
-            <div key={field.id} className="flex gap-2 text-sm">
-              <dt
-                className={cn('font-semibold uppercase tracking-wide', variant.metaLabel)}
-                style={themeStyles.heading}
-              >
-                {field.label || t('modules.customSection.fieldNameLabel')}
-              </dt>
-              <dd className={cn('flex-1 break-words', variant.metaValue)} style={themeStyles.text}>
-                {field.value || t('modules.customSection.fieldValuePlaceholder')}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : mode === 'text' && text ? (
-        <p
-          className={cn('whitespace-pre-line text-sm', variant.metaValue)}
-          style={themeStyles.text}
-        >
-          {text}
-        </p>
-      ) : items.length > 0 ? (
+      {mode === 'fields' ? (
+        fields.length > 0 ? (
+          <dl className="space-y-2">
+            {fields.map((field) => (
+              <div key={field.id} className="flex gap-2 text-sm">
+                <dt
+                  className={cn('font-semibold uppercase tracking-wide', variant.metaLabel)}
+                  style={themeStyles.heading}
+                >
+                  {field.label || t('modules.customSection.fieldNameLabel')}
+                </dt>
+                <dd
+                  className={cn('flex-1 break-words', variant.metaValue)}
+                  style={themeStyles.text}
+                >
+                  {field.value || t('modules.customSection.fieldValuePlaceholder')}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className={cn('text-slate-500', variant.metaValue)} style={themeStyles.muted}>
+            {t('modules.customSection.empty')}
+          </p>
+        )
+      ) : mode === 'text' ? (
+        text ? (
+          <p
+            className={cn('whitespace-pre-wrap text-sm', variant.metaValue)}
+            style={themeStyles.text}
+          >
+            {text}
+          </p>
+        ) : (
+          <p className={cn('text-slate-500', variant.metaValue)} style={themeStyles.muted}>
+            {t('modules.customSection.empty')}
+          </p>
+        )
+      ) : mode === 'list' && items.length > 0 ? (
         <ul className="space-y-2">
           {items.map((item, index) => (
-            <li key={item || index} className="flex gap-2">
+            <li key={`${index}-${item}`} className="flex gap-2">
               <span
                 className={cn('mt-[0.4rem] h-1.5 w-1.5 shrink-0 rounded-full', variant.bullet)}
                 style={accentBulletStyle}

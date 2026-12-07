@@ -34,10 +34,7 @@ export const useModulesPanelController = ({
   const moduleEditor = useModuleEditor({ resume, onChange });
 
   const resolvedActiveSections = useMemo(
-    () =>
-      Array.isArray(activeSections) && activeSections.length > 0
-        ? activeSections
-        : [...sectionOrder],
+    () => (Array.isArray(activeSections) ? activeSections : [...sectionOrder]),
     [activeSections],
   );
 

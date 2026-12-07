@@ -14,6 +14,7 @@ export const resume = {
     details: '详情',
     name: '名称',
     summary: '概述',
+    highlights: '亮点与成果',
     link: '链接',
     title: '标题',
     items: '条目',
@@ -45,6 +46,7 @@ export const resume = {
       name: '项目名称',
       role: '角色 / 负责范围',
       summary: '简要说明项目背景、亮点与成果',
+      highlights: '每行一个项目亮点或成果',
       link: 'https://项目链接（可选）',
     },
     skills: {

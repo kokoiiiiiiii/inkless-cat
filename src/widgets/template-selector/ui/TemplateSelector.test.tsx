@@ -500,4 +500,38 @@ describe('TemplateSelector', () => {
     );
     expect(screen.getByRole<HTMLInputElement>('radio', { name: '现代蓝' }).checked).toBe(true);
   });
+
+  it('does not reset the template creation form when onSaveTemplate returns false', () => {
+    const onSaveTemplate = vi.fn(() => false);
+    render(
+      <TemplateSelector
+        builtInTemplates={templates}
+        customTemplates={[]}
+        activeId={templates[0]!.id}
+        onStyleChange={vi.fn()}
+        onLoadSample={vi.fn()}
+        onSaveTemplate={onSaveTemplate}
+      />,
+      { wrapper },
+    );
+
+    const nameInput = screen.getByRole<HTMLInputElement>('textbox', { name: '模板名称' });
+    const descInput = screen.getByRole<HTMLInputElement>('textbox', { name: '模板描述（可选）' });
+    const submitButton = screen.getByRole('button', { name: '保存当前简历为模板' });
+
+    fireEvent.change(nameInput, { target: { value: 'Keep My Draft' } });
+    fireEvent.change(descInput, { target: { value: 'Do not lose this description' } });
+    fireEvent.click(submitButton);
+
+    expect(onSaveTemplate).toHaveBeenCalledTimes(1);
+    expect(nameInput.value).toBe('Keep My Draft');
+    expect(descInput.value).toBe('Do not lose this description');
+
+    onSaveTemplate.mockReturnValue(true);
+    fireEvent.click(submitButton);
+
+    expect(onSaveTemplate).toHaveBeenCalledTimes(2);
+    expect(nameInput.value).toBe('');
+    expect(descInput.value).toBe('');
+  });
 });

@@ -16,6 +16,7 @@ import {
   subtleButtonClass,
   textareaClass,
 } from './constants';
+import ListTextarea from './ListTextarea';
 import type { FieldHelpers } from './sectionFieldRenderers';
 import { renderSectionFields } from './sectionFieldRenderers';
 
@@ -35,7 +36,7 @@ type ResumeSectionProps = {
     index: number,
     field: string,
     value: string,
-  ) => void;
+  ) => boolean | void;
   notifyFocus: SectionFocusHandler;
   sectionRef?: (node: HTMLElement | null) => void;
 };
@@ -127,15 +128,13 @@ const createFieldHelpers = ({
 
   const list: FieldHelpers['list'] = (field, options = {}) => (
     <FieldLabel label={resolveLabel(field)} action={options.action}>
-      <textarea
+      <ListTextarea
         className={textareaClass}
         aria-label={options.action ? resolveLabel(field) : undefined}
         rows={options.rows ?? 4}
-        value={
-          Array.isArray(item[field]) ? (item[field] as string[]).filter(Boolean).join('\n') : ''
-        }
+        items={Array.isArray(item[field]) ? (item[field] as string[]) : []}
         placeholder={options.placeholder ?? ''}
-        onChange={(event) => onListChange(sectionKey, index, field, event.target.value)}
+        onChange={(value) => onListChange(sectionKey, index, field, value)}
         onFocus={handleFocus(options.focusId)}
       />
     </FieldLabel>

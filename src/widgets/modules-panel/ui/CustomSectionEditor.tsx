@@ -17,13 +17,14 @@ import {
   subtleButtonClass,
   textareaClass,
 } from './constants';
+import ListTextarea from './ListTextarea';
 
 type CustomSectionEditorProps = {
   sectionKey: string;
   section: ResumeCustomSection;
   onTitleChange: (sectionId: string, value: string) => void;
   onModeChange: (sectionId: string, mode: ResumeCustomSection['mode']) => void;
-  onItemsChange: (sectionId: string, value: string) => void;
+  onItemsChange: (sectionId: string, value: string) => boolean | void;
   onFieldChange: (
     sectionId: string,
     fieldId: string,
@@ -55,7 +56,7 @@ const CustomSectionEditor = memo(
   }: CustomSectionEditorProps) => {
     const { t } = useI18n();
     const mode: ResumeCustomSectionMode = section.mode ?? 'list';
-    const itemsValue = Array.isArray(section.items) ? section.items.join('\n') : '';
+    const itemsList = Array.isArray(section.items) ? section.items : [];
     const fieldsValue = Array.isArray(section.fields) ? section.fields : [];
     const textValue = typeof section.text === 'string' ? section.text : '';
     const fallbackTitle = section.title || t('modules.customSection.defaultTitle');
@@ -69,18 +70,7 @@ const CustomSectionEditor = memo(
           <button
             type="button"
             className={dangerButtonClass}
-            onClick={() => {
-              const shouldRemove =
-                typeof globalThis === 'undefined' ||
-                globalThis.confirm(
-                  t('modules.customSection.confirmDelete', {
-                    name: section.title || t('modules.customSection.untitled'),
-                  }),
-                );
-              if (shouldRemove) {
-                onRemove?.(section.id);
-              }
-            }}
+            onClick={() => onRemove?.(section.id)}
           >
             {t('modules.customSection.deleteModule')}
           </button>
@@ -118,12 +108,12 @@ const CustomSectionEditor = memo(
             {mode === 'list' && (
               <label className={labelClass}>
                 <span className={labelTextClass}>{t('modules.customSection.listLabel')}</span>
-                <textarea
+                <ListTextarea
                   className={textareaClass}
                   rows={4}
-                  value={itemsValue}
+                  items={itemsList}
                   placeholder={t('modules.customSection.listPlaceholder')}
-                  onChange={(event) => onItemsChange(section.id, event.target.value)}
+                  onChange={(value) => onItemsChange(section.id, value)}
                   onFocus={() => notifyFocus(sectionKey, section.id)}
                 />
               </label>

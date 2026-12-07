@@ -7,17 +7,21 @@ import {
 } from '@entities/resume';
 import { I18nProvider } from '@shared/i18n';
 import { MAX_CUSTOM_SECTIONS } from '@shared/lib/limits';
+import { FeedbackProvider, useFeedbackStore } from '@shared/ui/feedback';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { useSortableSections } from './useSortableSections';
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <I18nProvider>{children}</I18nProvider>
+  <I18nProvider>
+    <FeedbackProvider>{children}</FeedbackProvider>
+  </I18nProvider>
 );
 
 describe('useSortableSections', () => {
   beforeEach(() => {
+    useFeedbackStore.getState().clearFeedback();
     const resume = normalizeResumeSchema(createEmptyResume(), { clone: true });
     useResumeStore.setState({
       resume,
@@ -70,6 +74,9 @@ describe('useSortableSections', () => {
     act(() => result.current.addCustomSection('One too many'));
 
     expect(useResumeStore.getState().resume.customSections).toHaveLength(MAX_CUSTOM_SECTIONS);
+    expect(useFeedbackStore.getState().items.at(-1)?.message).toContain(
+      String(MAX_CUSTOM_SECTIONS),
+    );
   });
 
   it('enables only the custom section explicitly added when all modules are disabled', () => {

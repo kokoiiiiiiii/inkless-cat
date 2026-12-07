@@ -36,7 +36,7 @@ type EditorSidebarPaneProps = {
   activeTemplateId: string;
   onTemplateStyleChange: (template: ResumeTemplate) => void;
   onTemplateSampleLoad: (template: ResumeTemplate) => void;
-  onSaveTemplate: (payload: TemplateUpdatePayload) => void;
+  onSaveTemplate: (payload: TemplateUpdatePayload) => boolean | void;
   onDeleteTemplate: (templateId: string) => void;
   onUpdateTemplate: (templateId: string, updates: TemplateUpdatePayload) => void;
 };
@@ -93,7 +93,7 @@ export const EditorSidebarPane = ({
       </div>
       <div
         ref={scrollRef}
-        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pr-2 lg:overscroll-contain"
+        className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto pr-2 lg:overscroll-contain"
       >
         {templatePanelOpen && (
           <div className="mb-4">

@@ -56,7 +56,7 @@ export const EducationSection = ({
             </div>
             {edu.details && (
               <p
-                className={cn('mt-2 text-sm leading-6', variant.metaValue)}
+                className={cn('mt-2 whitespace-pre-wrap text-sm leading-6', variant.metaValue)}
                 style={themeStyles.text}
               >
                 {edu.details}

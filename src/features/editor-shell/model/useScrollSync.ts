@@ -7,11 +7,43 @@ type UseScrollSyncParams = {
   activeSections: string[];
 };
 
+const getNodeRelativeTop = (node: HTMLElement, container: HTMLElement): number => {
+  const containerRect = container.getBoundingClientRect();
+  const nodeRect = node.getBoundingClientRect();
+  return nodeRect.top - containerRect.top + container.scrollTop;
+};
+
+const getNodeHeight = (node: HTMLElement): number =>
+  node.getBoundingClientRect().height || node.offsetHeight;
+
+const scrollContainerTo = (container: HTMLElement, top: number, behavior: ScrollBehavior): void => {
+  if (typeof container.scrollTo === 'function') {
+    container.scrollTo({ top, behavior });
+    return;
+  }
+  container.scrollTop = top;
+};
+
+const isContainerScrollable = (container: HTMLElement | null): container is HTMLElement => {
+  if (!container) return false;
+  if (container.scrollHeight <= container.clientHeight) {
+    return false;
+  }
+  if (typeof globalThis.getComputedStyle === 'function') {
+    const { overflowY } = globalThis.getComputedStyle(container);
+    if (overflowY === 'visible' || overflowY === 'hidden') {
+      return false;
+    }
+  }
+  return true;
+};
+
 export const useScrollSync = ({ activeSections }: UseScrollSyncParams) => {
   const editorScrollContainerRef = useRef<HTMLDivElement | null>(null);
   const previewScrollContainerRef = useRef<HTMLDivElement | null>(null);
   const previewRefs = useRef<SectionRefMap>(new Map());
   const editorSectionRefs = useRef<SectionRefMap>(new Map());
+  const focusFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     const editorEl = editorScrollContainerRef.current;
@@ -32,14 +64,14 @@ export const useScrollSync = ({ activeSections }: UseScrollSyncParams) => {
 
       if (editorMaxScroll === 0) {
         if (preview.scrollTop !== 0) {
-          preview.scrollTo({ top: 0, behavior: 'auto' });
+          scrollContainerTo(preview, 0, 'auto');
         }
         return;
       }
 
       const isEditorAtBottom = editor.scrollTop >= editorMaxScroll - 4;
       if (isEditorAtBottom) {
-        preview.scrollTo({ top: previewMaxScroll, behavior: 'auto' });
+        scrollContainerTo(preview, previewMaxScroll, 'auto');
         return;
       }
 
@@ -52,7 +84,7 @@ export const useScrollSync = ({ activeSections }: UseScrollSyncParams) => {
       if (sectionKeys.length === 0) {
         const ratio = editorMaxScroll > 0 ? editor.scrollTop / editorMaxScroll : 0;
         const target = previewMaxScroll > 0 ? ratio * previewMaxScroll : 0;
-        preview.scrollTo({ top: target, behavior: 'auto' });
+        scrollContainerTo(preview, target, 'auto');
         return;
       }
 
@@ -64,10 +96,10 @@ export const useScrollSync = ({ activeSections }: UseScrollSyncParams) => {
       for (const key of sectionKeys) {
         const editorNode = editorSectionRefs.current.get(key);
         const previewNode = previewRefs.current.get(`${key}:__section__`);
-        editorStarts.push(editorNode ? editorNode.offsetTop : 0);
-        previewStarts.push(previewNode ? previewNode.offsetTop : 0);
-        editorHeights.push(editorNode ? editorNode.offsetHeight : 0);
-        previewHeights.push(previewNode ? previewNode.offsetHeight : 0);
+        editorStarts.push(editorNode ? getNodeRelativeTop(editorNode, editor) : 0);
+        previewStarts.push(previewNode ? getNodeRelativeTop(previewNode, preview) : 0);
+        editorHeights.push(editorNode ? getNodeHeight(editorNode) : 0);
+        previewHeights.push(previewNode ? getNodeHeight(previewNode) : 0);
       }
 
       const editorScrollTop = editor.scrollTop;
@@ -98,7 +130,7 @@ export const useScrollSync = ({ activeSections }: UseScrollSyncParams) => {
         }
       }
 
-      preview.scrollTo({ top: targetTop, behavior: 'auto' });
+      scrollContainerTo(preview, Math.min(Math.max(targetTop, 0), previewMaxScroll), 'auto');
     };
 
     const handleScroll = () => {
@@ -119,6 +151,16 @@ export const useScrollSync = ({ activeSections }: UseScrollSyncParams) => {
       }
     };
   }, [activeSections]);
+
+  useEffect(
+    () => () => {
+      if (focusFrameRef.current !== null) {
+        globalThis.cancelAnimationFrame(focusFrameRef.current);
+        focusFrameRef.current = null;
+      }
+    },
+    [],
+  );
 
   const registerPreviewRef = useCallback(
     (sectionKey: string, itemKey: string, node: HTMLElement | null) => {
@@ -149,7 +191,31 @@ export const useScrollSync = ({ activeSections }: UseScrollSyncParams) => {
     keysToTry.push(`${sectionKey}:__section__`);
     const targetNode = keysToTry.map((key) => previewRefs.current.get(key)).find(Boolean);
     if (!targetNode) return;
-    globalThis.requestAnimationFrame(() => {
+
+    if (focusFrameRef.current !== null) {
+      globalThis.cancelAnimationFrame(focusFrameRef.current);
+      focusFrameRef.current = null;
+    }
+
+    focusFrameRef.current = globalThis.requestAnimationFrame(() => {
+      focusFrameRef.current = null;
+      const previewContainer = previewScrollContainerRef.current;
+      if (isContainerScrollable(previewContainer)) {
+        const targetTop = getNodeRelativeTop(targetNode, previewContainer);
+        const targetHeight = getNodeHeight(targetNode);
+        const centeredTop =
+          targetTop - Math.max((previewContainer.clientHeight - targetHeight) / 2, 0);
+        const maxScroll = Math.max(
+          previewContainer.scrollHeight - previewContainer.clientHeight,
+          0,
+        );
+        scrollContainerTo(
+          previewContainer,
+          Math.min(Math.max(centeredTop, 0), maxScroll),
+          'smooth',
+        );
+        return;
+      }
       if (typeof targetNode.scrollIntoView === 'function') {
         targetNode.scrollIntoView({
           behavior: 'smooth',
@@ -157,12 +223,6 @@ export const useScrollSync = ({ activeSections }: UseScrollSyncParams) => {
           inline: 'nearest',
         });
       }
-      const toolbarHeight = 96;
-      const targetTop = targetNode.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({
-        top: Math.max(targetTop - toolbarHeight, 0),
-        behavior: 'smooth',
-      });
     });
   }, []);
 

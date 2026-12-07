@@ -275,4 +275,54 @@ describe('editor destructive actions', () => {
     expect(confirm).not.toHaveBeenCalled();
     expect(options.commitPreparedImport).not.toHaveBeenCalled();
   });
+
+  it('catches delayed mobile print failures and reports PRINT_FAILED', async () => {
+    vi.useFakeTimers();
+    const options = { ...createOptions(), isLargeScreen: false };
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    });
+    vi.stubGlobal(
+      'print',
+      vi.fn(() => {
+        throw new Error('Print blocked');
+      }),
+    );
+
+    const { result } = renderHook(() => useEditorIoActions(options), { wrapper });
+
+    act(() => {
+      result.current.handlePrint();
+    });
+    expect(options.setMobileView).toHaveBeenCalledWith('preview');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120);
+    });
+
+    const items = useFeedbackStore.getState().items;
+    expect(items.at(-1)?.tone).toBe('error');
+    expect(items.at(-1)?.message).toContain('打印失败');
+  });
+
+  it('cancels pending mobile print animation frame and timeout on unmount', async () => {
+    vi.useFakeTimers();
+    const options = { ...createOptions(), isLargeScreen: false };
+    const printSpy = vi.fn();
+    vi.stubGlobal('print', printSpy);
+
+    const { result, unmount } = renderHook(() => useEditorIoActions(options), { wrapper });
+
+    act(() => {
+      result.current.handlePrint();
+    });
+    unmount();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+
+    expect(printSpy).not.toHaveBeenCalled();
+  });
 });

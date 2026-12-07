@@ -47,7 +47,11 @@ export const useTemplateLibrary = ({
 
   const showLimitExceeded = useCallback(
     (limit: number) => {
-      showError(createAppError('LIMIT_EXCEEDED', t('common.errors.limitExceeded', { limit })));
+      showError(
+        createAppError('LIMIT_EXCEEDED', t('common.errors.limitExceeded', { limit }), {
+          details: { limit },
+        }),
+      );
     },
     [showError, t],
   );
@@ -142,19 +146,19 @@ export const useTemplateLibrary = ({
   );
 
   const handleSaveCustomTemplate = useCallback(
-    (payload: TemplateUpdatePayload) => {
+    (payload: TemplateUpdatePayload): boolean => {
       if (customTemplates.length >= MAX_CUSTOM_TEMPLATES) {
         showLimitExceeded(MAX_CUSTOM_TEMPLATES);
-        return;
+        return false;
       }
       const name = payload.name?.trim();
       if ((name?.length ?? 0) > MAX_TEMPLATE_NAME_LENGTH) {
         showLimitExceeded(MAX_TEMPLATE_NAME_LENGTH);
-        return;
+        return false;
       }
       if ((payload.description?.length ?? 0) > MAX_TEMPLATE_DESCRIPTION_LENGTH) {
         showLimitExceeded(MAX_TEMPLATE_DESCRIPTION_LENGTH);
-        return;
+        return false;
       }
       const id = createCustomTemplateId();
       const previewStyle = payload.previewStyle || 'modern';
@@ -171,7 +175,7 @@ export const useTemplateLibrary = ({
       const template: ResumeTemplate = {
         id,
         name: name || t('template.inputs.unnamedName'),
-        description: payload.description || '用户自定义模板',
+        description: payload.description || t('template.inputs.defaultDescription'),
         accentColor,
         previewStyle,
         theme: normalizedTheme,
@@ -179,6 +183,7 @@ export const useTemplateLibrary = ({
       };
       setCustomTemplates((previous) => [...previous, template]);
       setTemplateId(id);
+      return true;
     },
     [customTemplates.length, resume, setCustomTemplates, setTemplateId, showLimitExceeded, t],
   );
@@ -267,10 +272,22 @@ export const useTemplateLibrary = ({
               delete next.theme;
             }
             if (next.previewStyle === 'custom' && next.accentColor) {
-              next.theme = {
-                accent: next.accentColor,
-                ...next.theme,
-              };
+              const normalizedThemeAccent = normalizedUpdates.theme
+                ? next.theme?.accent
+                : undefined;
+              const shouldOverrideThemeAccent =
+                normalizedUpdates.accentColor !== undefined &&
+                (normalizedThemeAccent === undefined ||
+                  normalizedThemeAccent === normalizedUpdates.accentColor);
+              next.theme = shouldOverrideThemeAccent
+                ? {
+                    ...next.theme,
+                    accent: next.accentColor,
+                  }
+                : {
+                    accent: next.accentColor,
+                    ...next.theme,
+                  };
             }
             return next;
           }),

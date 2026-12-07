@@ -100,7 +100,7 @@ const PersonalSection = memo(
                 <input
                   className={inputClass}
                   type="text"
-                  value={personal.fullName}
+                  value={personal.fullName ?? ''}
                   placeholder={t('modules.personal.fields.fullName.placeholder')}
                   onChange={(event) => onChange('fullName', event.target.value)}
                   onFocus={() => notifyFocus('personal', 'personal')}
@@ -111,7 +111,7 @@ const PersonalSection = memo(
                 <input
                   className={inputClass}
                   type="text"
-                  value={personal.title}
+                  value={personal.title ?? ''}
                   placeholder={t('modules.personal.fields.title.placeholder')}
                   onChange={(event) => onChange('title', event.target.value)}
                   onFocus={() => notifyFocus('personal', 'personal')}
@@ -127,7 +127,7 @@ const PersonalSection = memo(
                 <textarea
                   id={summaryId}
                   className={textareaClass}
-                  value={personal.summary}
+                  value={personal.summary ?? ''}
                   placeholder={t('modules.personal.fields.summary.placeholder')}
                   onChange={(event) => onChange('summary', event.target.value)}
                   onFocus={() => notifyFocus('summary', 'summary')}
@@ -139,6 +139,7 @@ const PersonalSection = memo(
                 <div className="self-center lg:self-stretch">
                   <PhotoUpload
                     value={personal.photo}
+                    candidateName={personal.fullName}
                     onChange={(value) => onChange('photo', value)}
                     onFocus={() => notifyFocus('personal', 'personal')}
                     size={photoSize}
@@ -146,7 +147,7 @@ const PersonalSection = memo(
                 </div>
               )}
               <div className="w-full space-y-3 rounded-2xl border border-slate-200/60 bg-white/80 p-4 text-left text-xs font-semibold text-slate-500 dark:border-slate-700/60 dark:bg-slate-900/60 dark:text-slate-400">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <label className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <span>{t('modules.personal.photo.show')}</span>
                   <input
                     type="checkbox"
@@ -154,7 +155,7 @@ const PersonalSection = memo(
                     checked={showPhoto}
                     onChange={(event) => onSettingChange('showPhoto', event.target.checked)}
                   />
-                </div>
+                </label>
                 <label className="flex flex-col gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {t('modules.personal.photo.size', { size: photoSize })}
                   <input
@@ -277,7 +278,7 @@ const PersonalSection = memo(
                             onChange={(event) =>
                               onExtraChange(extra.id, 'label', event.target.value)
                             }
-                            onFocus={() => notifyFocus('personal', extra.id)}
+                            onFocus={() => notifyFocus('personal', `extra-${extra.id}`)}
                           />
                         </label>
                         <label className={labelClass}>
@@ -292,7 +293,7 @@ const PersonalSection = memo(
                             onChange={(event) =>
                               onExtraChange(extra.id, 'value', event.target.value)
                             }
-                            onFocus={() => notifyFocus('personal', extra.id)}
+                            onFocus={() => notifyFocus('personal', `extra-${extra.id}`)}
                           />
                         </label>
                       </div>
