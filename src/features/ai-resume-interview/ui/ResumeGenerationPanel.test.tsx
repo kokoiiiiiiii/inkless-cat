@@ -874,4 +874,68 @@ describe('ResumeGenerationPanel', () => {
     expect(useResumeStore.getState().resume.personal.fullName).toBe('Newer user edit');
     expect(screen.getByText(/正式简历发生了变化/u)).toBeTruthy();
   });
+
+  it('preserves trailing spaces and newlines while editing highlight and skill list fields', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: '构建草稿' }));
+    fireEvent.click(screen.getByText('编辑候选简历', { exact: true }));
+
+    const skillsBox = screen.getByLabelText<HTMLTextAreaElement>('技能（每行一项）');
+    fireEvent.change(skillsBox, { target: { value: 'TypeScript ' } });
+    expect(skillsBox.value).toBe('TypeScript ');
+    fireEvent.change(skillsBox, { target: { value: 'TypeScript\n' } });
+    expect(skillsBox.value).toBe('TypeScript\n');
+    fireEvent.change(skillsBox, { target: { value: 'TypeScript\nPostgreSQL' } });
+    expect(skillsBox.value).toBe('TypeScript\nPostgreSQL');
+
+    const highlightsBoxes = screen.getAllByLabelText<HTMLTextAreaElement>(/职责与成果/u);
+    const expHighlights = highlightsBoxes[0]!;
+    fireEvent.change(expHighlights, { target: { value: 'Item one \n' } });
+    expect(expHighlights.value).toBe('Item one \n');
+    fireEvent.blur(expHighlights);
+    expect(expHighlights.value).toBe('Item one');
+  });
+
+  it('preserves cancelled polish error notice when provider changes during an active polish request', async () => {
+    const pendingPolishProvider: AIInterviewProviderClient = {
+      configuration: { baseUrl: 'https://api.example/v1', model: 'gpt-4o-mini' },
+      isConfigured: true,
+      connectionStatus: 'ready',
+      streamComplete: vi.fn<AIInterviewProviderClient['streamComplete']>(
+        (_messages, options) =>
+          new Promise((_resolve, reject) => {
+            options.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      ),
+    };
+    const { rerender } = render(
+      <I18nProvider>
+        <ResumeGenerationPanel
+          session={session}
+          facts={confirmedFacts}
+          provider={pendingPolishProvider}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '构建草稿' }));
+    fireEvent.click(screen.getByRole('button', { name: '检查即将发送的文字' }));
+    fireEvent.click(screen.getByRole('button', { name: '发送叙述文字并获取建议' }));
+    expect(screen.getByText(/正在请求表达优化建议/u)).toBeTruthy();
+
+    rerender(
+      <I18nProvider>
+        <ResumeGenerationPanel
+          session={session}
+          facts={confirmedFacts}
+          provider={{
+            ...pendingPolishProvider,
+            configuration: { baseUrl: 'https://other.example/v1', model: 'other-model' },
+          }}
+        />
+      </I18nProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText(/表达优化请求已取消或内容已过期/u)).toBeTruthy());
+  });
 });

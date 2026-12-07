@@ -987,4 +987,107 @@ describe('useAIResumeEnhancement', () => {
 
     expect(signal?.aborted).toBe(true);
   });
+
+  it('clears stale providerErrorCode and providerStatusCode across later non-provider transitions', async () => {
+    const complete = vi
+      .fn<AIEnhancementProviderClient['complete']>()
+      .mockRejectedValueOnce(new ProviderError('authentication', 401))
+      .mockResolvedValueOnce({ content: '' })
+      .mockRejectedValueOnce(new ProviderError('authentication', 401))
+      .mockRejectedValueOnce(new ProviderError('authentication', 401))
+      .mockRejectedValueOnce(new Error('unexpected failure'))
+      .mockRejectedValueOnce(new ProviderError('authentication', 401));
+    const provider = createProvider(complete);
+    const { result, rerender } = renderHook(
+      ({ currentProvider }: { currentProvider: AIEnhancementProviderClient }) =>
+        useAIResumeEnhancement(currentProvider),
+      { initialProps: { currentProvider: provider }, wrapper: testProviders },
+    );
+    openSummary(result.current);
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'provider_error',
+      providerErrorCode: 'authentication',
+      providerStatusCode: 401,
+    });
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'empty_output',
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session?.providerStatusCode).toBe(401);
+    act(() => result.current.setMode('concise'));
+    expect(result.current.session).toMatchObject({
+      status: 'idle',
+      errorCode: undefined,
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session?.providerStatusCode).toBe(401);
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'provider_error',
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session?.providerStatusCode).toBe(401);
+    act(() => {
+      useResumeStore.getState().updateResume((draft) => {
+        draft.personal.summary = '';
+      });
+    });
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'empty_source',
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+
+    act(() => {
+      useResumeStore.getState().updateResume((draft) => {
+        draft.personal.summary = 'Builds backend APIs';
+      });
+    });
+    await act(async () => {
+      rerender({
+        currentProvider: createProvider(
+          vi.fn().mockRejectedValue(new ProviderError('quota_or_rate_limit', 429)),
+        ),
+      });
+      await Promise.resolve();
+    });
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session?.providerStatusCode).toBe(429);
+
+    const slowComplete = vi.fn(
+      (_messages: ChatMessage[], options?: CompleteOptions) =>
+        new Promise<ChatCompletionResult>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => reject(new ProviderError('cancelled')));
+        }),
+    );
+    rerender({ currentProvider: createProvider(slowComplete) });
+    act(() => void result.current.generate('en'));
+    rerender({
+      currentProvider: createProvider(slowComplete, { ...testConfiguration, model: 'other' }),
+    });
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'provider_changed',
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+  });
 });

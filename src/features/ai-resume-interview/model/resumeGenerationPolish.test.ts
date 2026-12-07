@@ -1,4 +1,5 @@
 import { createEmptyResume, type ResumeData, resumeSchema } from '@entities/resume';
+import { MAX_RESUME_TEXT_LENGTH } from '@shared/lib/limits';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -327,5 +328,47 @@ describe('optional resume wording suggestions', () => {
       ok: false,
       error: 'input_too_long',
     });
+  });
+
+  it('rejects currency or percentage changes and enforces fixedPrefix + text total length', () => {
+    const resume = createEmptyResume();
+    resume.personal.summary = 'Reduced hosting cost by $500 and latency by 40%.';
+    resume.experience = [
+      {
+        id: 'exp-len',
+        company: 'BrightWorks',
+        role: 'Engineer',
+        startDate: '2024',
+        endDate: '2025',
+        location: 'Shanghai',
+        highlights: ['Personally owned: Built import pipeline'],
+      },
+    ];
+    const fields = buildResumePolishFields(resume);
+
+    const changedCurrency = parseResumePolishResponse(
+      serializeSuggestions(fields, (text) => text.replace('$500', '500')),
+      fields,
+    );
+    expect(changedCurrency).toEqual({ ok: false, error: 'protected_content_changed' });
+
+    const changedPercent = parseResumePolishResponse(
+      serializeSuggestions(fields, (text) => text.replace('40%', '40')),
+      fields,
+    );
+    expect(changedPercent).toEqual({ ok: false, error: 'protected_content_changed' });
+
+    const overflowWithPrefix = parseResumePolishResponse(
+      JSON.stringify({
+        suggestions: fields.map((field) => ({
+          id: field.id,
+          text: field.fixedPrefix
+            ? `${field.requestText} ${'a'.repeat(MAX_RESUME_TEXT_LENGTH - 2 - field.requestText.length)}`
+            : field.requestText,
+        })),
+      }),
+      fields,
+    );
+    expect(overflowWithPrefix).toEqual({ ok: false, error: 'invalid_text' });
   });
 });

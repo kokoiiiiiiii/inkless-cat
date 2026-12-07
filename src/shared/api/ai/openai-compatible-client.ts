@@ -100,7 +100,7 @@ const assertConfiguration = (config: ProviderConfig, credentials: RuntimeCredent
     throw new ProviderError('embedded_credential');
   }
 
-  return { baseUrl, apiKey };
+  return { baseUrl, apiKey, model: config.model.trim() };
 };
 
 export const validateProviderConfiguration = (
@@ -176,10 +176,10 @@ export const createOpenAICompatibleClient = (options: OpenAICompatibleClientOpti
     messages: ChatMessage[],
     callOptions: CompleteOptions = {},
   ): Promise<ChatCompletionResult> => {
-    const { baseUrl, apiKey } = assertConfiguration(config, credentials);
+    const { baseUrl, apiKey, model } = assertConfiguration(config, credentials);
     const url = buildChatCompletionsUrl(baseUrl);
     const request: ChatCompletionRequest = {
-      model: config.model,
+      model,
       messages,
       stream: false,
     };
@@ -241,10 +241,10 @@ export const createOpenAICompatibleClient = (options: OpenAICompatibleClientOpti
     messages: ChatMessage[],
     callOptions: StreamCompleteOptions,
   ): Promise<ChatCompletionResult> => {
-    const { baseUrl, apiKey } = assertConfiguration(config, credentials);
+    const { baseUrl, apiKey, model } = assertConfiguration(config, credentials);
     const url = buildChatCompletionsUrl(baseUrl);
     const request: ChatCompletionStreamRequest = {
-      model: config.model,
+      model,
       messages,
       stream: true,
     };

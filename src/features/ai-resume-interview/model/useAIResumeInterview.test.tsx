@@ -735,4 +735,64 @@ describe('useAIResumeInterview', () => {
         .join(' '),
     ).not.toContain('interview');
   });
+
+  it('does not clobber completed, cancelled, or review-phase sessions when provider changes', async () => {
+    let activeProvider = createProvider();
+    const { result, rerender } = renderHook(() => useAIResumeInterview(activeProvider), {
+      wrapper,
+    });
+
+    // Review phase: keeps non-error status while updating providerGeneration & privacyAcknowledged
+    act(() => result.current.start('ai'));
+    act(() => {
+      result.current.setAnswerDraft('Backend engineer');
+      result.current.submitAnswer();
+    });
+    await approveAndFlush(result);
+    for (let step = 0; step < 6; step += 1) {
+      act(() => result.current.skipPhase());
+    }
+    expect(result.current.session?.currentPhase).toBe('review');
+    expect(result.current.session?.status).toBe('asking');
+    expect(result.current.session?.privacyAcknowledged).toBe(true);
+    const generationBefore = result.current.session?.providerGeneration ?? 0;
+
+    activeProvider = createProvider(vi.fn(), {
+      baseUrl: 'https://other.example/v1',
+      model: 'review-new-model',
+    });
+    rerender();
+    await waitFor(() =>
+      expect(result.current.session?.providerGeneration).toBe(generationBefore + 1),
+    );
+    expect(result.current.session?.status).toBe('asking');
+    expect(result.current.session?.error).toBeUndefined();
+    expect(result.current.session?.privacyAcknowledged).toBe(false);
+
+    // Completed session: left intact when provider changes
+    act(() => result.current.finishInterview());
+    expect(result.current.session?.status).toBe('completed');
+    const completedSnapshot = result.current.session;
+
+    activeProvider = createProvider(vi.fn(), null, false);
+    rerender();
+    expect(result.current.session).toBe(completedSnapshot);
+    expect(result.current.session?.status).toBe('completed');
+    expect(result.current.session?.error).toBeUndefined();
+
+    // Cancelled session: left intact when provider changes
+    act(() => result.current.start('template'));
+    act(() => result.current.cancelInterview());
+    expect(result.current.session?.status).toBe('cancelled');
+    const cancelledSnapshot = result.current.session;
+
+    activeProvider = createProvider(vi.fn(), {
+      baseUrl: 'https://third.example/v1',
+      model: 'third-model',
+    });
+    rerender();
+    expect(result.current.session).toBe(cancelledSnapshot);
+    expect(result.current.session?.status).toBe('cancelled');
+    expect(result.current.session?.error).toBeUndefined();
+  });
 });

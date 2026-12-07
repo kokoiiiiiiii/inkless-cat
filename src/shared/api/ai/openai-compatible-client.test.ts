@@ -120,6 +120,28 @@ describe('OpenAI-compatible provider client', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${credentials.apiKey}`);
   });
 
+  it('trims model whitespace before sending complete and streamComplete requests', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response(200, validPayload))
+      .mockResolvedValueOnce(streamResponse(streamBody('OK')));
+    const client = createOpenAICompatibleClient({ fetchImpl });
+    const paddedConfig = { baseUrl: `  ${config.baseUrl}  `, model: `  ${config.model}  ` };
+
+    await client.complete(paddedConfig, credentials, [{ role: 'user', content: 'Hello' }]);
+    await client.streamComplete(paddedConfig, credentials, [{ role: 'user', content: 'Hello' }], {
+      onDelta: vi.fn(),
+    });
+
+    const rawCompleteBody = fetchImpl.mock.calls[0]?.[1]?.body;
+    const rawStreamBody = fetchImpl.mock.calls[1]?.[1]?.body;
+    if (typeof rawCompleteBody !== 'string' || typeof rawStreamBody !== 'string') {
+      throw new TypeError('Expected JSON string request bodies.');
+    }
+    expect((JSON.parse(rawCompleteBody) as { model: string }).model).toBe(config.model);
+    expect((JSON.parse(rawStreamBody) as { model: string }).model).toBe(config.model);
+  });
+
   it.each([
     ['leading newline', `\n${credentials.apiKey}`],
     ['trailing newline', `${credentials.apiKey}\n`],

@@ -94,6 +94,11 @@ const providerSignatureChanged = (
   current: Readonly<ProviderConfig> | null,
 ) => initial !== current;
 
+const clearedProviderError = {
+  providerErrorCode: undefined,
+  providerStatusCode: undefined,
+} as const;
+
 export const useAIResumeEnhancement = (
   provider: AIEnhancementProviderClient,
 ): AIResumeEnhancementController => {
@@ -185,7 +190,7 @@ export const useAIResumeEnhancement = (
               preview: '',
               candidate: '',
               errorCode,
-              providerErrorCode: undefined,
+              ...clearedProviderError,
             }
           : current,
       );
@@ -232,7 +237,7 @@ export const useAIResumeEnhancement = (
               preview: '',
               candidate: '',
               errorCode: undefined,
-              providerErrorCode: undefined,
+              ...clearedProviderError,
               inputCodeUnits: undefined,
             }
           : current,
@@ -271,6 +276,8 @@ export const useAIResumeEnhancement = (
                 preview: '',
                 candidate: '',
                 errorCode: 'target_missing',
+                ...clearedProviderError,
+                inputCodeUnits: undefined,
               }
             : current,
         );
@@ -279,7 +286,15 @@ export const useAIResumeEnhancement = (
       if (!displayEnhancementValue(resolved.value).trim()) {
         updateSession((current) =>
           current?.id === currentSession.id
-            ? { ...current, status: 'error', preview: '', candidate: '', errorCode: 'empty_source' }
+            ? {
+                ...current,
+                status: 'error',
+                preview: '',
+                candidate: '',
+                errorCode: 'empty_source',
+                ...clearedProviderError,
+                inputCodeUnits: undefined,
+              }
             : current,
         );
         return;
@@ -299,8 +314,7 @@ export const useAIResumeEnhancement = (
                 preview: '',
                 candidate: '',
                 errorCode: 'input_too_long',
-                providerErrorCode: undefined,
-                providerStatusCode: undefined,
+                ...clearedProviderError,
                 inputCodeUnits,
               }
             : current,
@@ -332,7 +346,7 @@ export const useAIResumeEnhancement = (
               preview: '',
               candidate: '',
               errorCode: undefined,
-              providerErrorCode: undefined,
+              ...clearedProviderError,
               inputCodeUnits: undefined,
             }
           : current,
@@ -419,6 +433,7 @@ export const useAIResumeEnhancement = (
                   preview: '',
                   candidate: '',
                   errorCode: validationErrorToSessionCode(validation.error),
+                  ...clearedProviderError,
                 }
               : current,
           );
@@ -435,7 +450,7 @@ export const useAIResumeEnhancement = (
                 preview: '',
                 candidate: displayEnhancementValue(validation.value),
                 errorCode: undefined,
-                providerErrorCode: undefined,
+                ...clearedProviderError,
               }
             : current,
         );
@@ -460,6 +475,7 @@ export const useAIResumeEnhancement = (
                   status: changed ? 'error' : 'cancelled',
                   preview: '',
                   candidate: '',
+                  ...clearedProviderError,
                   ...(changed
                     ? { errorCode: 'provider_changed' as const }
                     : { errorCode: undefined }),
@@ -489,6 +505,7 @@ export const useAIResumeEnhancement = (
                   preview: '',
                   candidate: '',
                   errorCode: 'provider_error',
+                  ...clearedProviderError,
                 }
               : current,
           );
@@ -513,7 +530,14 @@ export const useAIResumeEnhancement = (
     abortActiveRequest();
     updateSession((current) =>
       current
-        ? { ...current, status: 'cancelled', preview: '', candidate: '', errorCode: undefined }
+        ? {
+            ...current,
+            status: 'cancelled',
+            preview: '',
+            candidate: '',
+            errorCode: undefined,
+            ...clearedProviderError,
+          }
         : current,
     );
   }, [abortActiveRequest, updateSession]);
@@ -573,6 +597,7 @@ export const useAIResumeEnhancement = (
               ...current,
               status: 'error',
               errorCode: validationErrorToSessionCode(validation.error),
+              ...clearedProviderError,
             }
           : current,
       );
@@ -583,7 +608,12 @@ export const useAIResumeEnhancement = (
     if (state.workspaceGeneration !== currentSession.workspaceGeneration) {
       updateSession((current) =>
         current?.id === currentSession.id
-          ? { ...current, status: 'error', errorCode: 'workspace_changed' }
+          ? {
+              ...current,
+              status: 'error',
+              errorCode: 'workspace_changed',
+              ...clearedProviderError,
+            }
           : current,
       );
       return;
@@ -592,7 +622,7 @@ export const useAIResumeEnhancement = (
     if (currentTarget.status !== 'found') {
       updateSession((current) =>
         current?.id === currentSession.id
-          ? { ...current, status: 'error', errorCode: 'target_missing' }
+          ? { ...current, status: 'error', errorCode: 'target_missing', ...clearedProviderError }
           : current,
       );
       return;
@@ -600,7 +630,7 @@ export const useAIResumeEnhancement = (
     if (!areEnhancementValuesEqual(currentTarget.value, currentSession.original)) {
       updateSession((current) =>
         current?.id === currentSession.id
-          ? { ...current, status: 'error', errorCode: 'source_changed' }
+          ? { ...current, status: 'error', errorCode: 'source_changed', ...clearedProviderError }
           : current,
       );
       return;
@@ -620,7 +650,7 @@ export const useAIResumeEnhancement = (
     if (!applied) {
       updateSession((current) =>
         current?.id === currentSession.id
-          ? { ...current, status: 'error', errorCode: 'source_changed' }
+          ? { ...current, status: 'error', errorCode: 'source_changed', ...clearedProviderError }
           : current,
       );
       return;
@@ -689,6 +719,7 @@ export const useAIResumeEnhancement = (
               preview: '',
               candidate: '',
               errorCode: 'provider_changed',
+              ...clearedProviderError,
             }
           : current,
       );
