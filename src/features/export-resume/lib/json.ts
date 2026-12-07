@@ -16,8 +16,13 @@ export const downloadBlob = (
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
+    link.style.display = 'none';
+    document.body?.append(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    globalThis.setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
     return ok(void 0);
   } catch (error) {
     return err(

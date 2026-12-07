@@ -193,7 +193,7 @@ export const useUIStore = createWithEqualityFn<UIStore>()(
         },
       },
     ),
-    { name: 'ui-store' },
+    { name: 'ui-store', enabled: Boolean(import.meta.env?.DEV) },
   ),
 );
 

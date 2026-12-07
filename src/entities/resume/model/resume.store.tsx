@@ -214,7 +214,7 @@ export const useResumeStore = createWithEqualityFn<ResumeStore>()(
         },
       },
     ),
-    { name: 'resume-store' },
+    { name: 'resume-store', enabled: Boolean(import.meta.env?.DEV) },
   ),
 );
 
