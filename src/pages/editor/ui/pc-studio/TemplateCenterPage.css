@@ -49,10 +49,14 @@
   overflow-wrap: anywhere;
 }
 
-.pc-template-center__title:focus {
+.pc-template-center__title:focus-visible {
   outline: 2px solid #315cff;
   outline-offset: 5px;
   border-radius: 3px;
+}
+
+.pc-template-center__title:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .pc-template-center__intro {
@@ -153,8 +157,6 @@
   border-radius: 50%;
   background: #f2dfcd;
   color: #7c4a1e;
-  font-size: 16px;
-  font-weight: 760;
 }
 
 .pc-template-center__missing-current strong {
@@ -229,10 +231,10 @@
 }
 
 .pc-template-search__icon {
+  display: inline-grid;
   flex: 0 0 auto;
+  place-items: center;
   color: #63748d;
-  font-size: 21px;
-  line-height: 1;
 }
 
 .pc-template-search__control input {
@@ -264,7 +266,6 @@
   border-radius: 8px;
   background: transparent;
   color: #586a84;
-  font-size: 20px;
   cursor: pointer;
 }
 
@@ -496,10 +497,14 @@
   text-align: center;
 }
 
-.pc-template-center__no-results > span {
-  color: #7285a4;
-  font-size: 32px;
-  line-height: 1;
+.pc-template-center__no-results-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: #eef3fb;
+  color: #637899;
 }
 
 .pc-template-center__no-results h2,
@@ -755,10 +760,8 @@
   text-align: center;
 }
 
-.pc-template-center__thumbnail-unavailable > span:first-child {
+.pc-template-center__thumbnail-unavailable > svg {
   color: #7185a4;
-  font-size: 18px;
-  line-height: 1;
 }
 
 .pc-template-center__thumbnail-unavailable > span:last-child {

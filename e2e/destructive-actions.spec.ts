@@ -17,15 +17,15 @@ test('canceling clear preserves the resume and Undo restores a confirmed clear',
 
   const logo = page.getByRole('img', { name: 'Inkless Cat 标志' });
   await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute('viewBox', '0 0 64 64');
   await expect
     .poll(() =>
-      logo.evaluate((element) => element instanceof HTMLImageElement && element.naturalWidth > 0),
+      logo.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return element instanceof SVGSVGElement && rect.width > 0 && rect.height > 0;
+      }),
     )
     .toBe(true);
-  const logoSource = await logo.evaluate((element) =>
-    element instanceof HTMLImageElement ? element.currentSrc : '',
-  );
-  expect(logoSource).toContain('.webp');
 
   const fullName = page.getByRole('textbox', { name: '姓名' });
   await expect(fullName).not.toHaveValue('');

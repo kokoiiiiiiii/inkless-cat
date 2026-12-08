@@ -1,7 +1,9 @@
+/* eslint-disable tailwindcss/no-custom-classname -- PC Studio uses scoped CSS classes defined in pc-studio.css. */
 import { useAIProviderClient } from '@features/ai-provider-settings';
 import type { AIEnhancementTarget } from '@features/ai-resume-enhancement';
 import { useAIResumeEnhancementLauncher } from '@features/ai-resume-enhancement';
 import { useI18n } from '@shared/i18n';
+import { StudioIcon } from '@shared/ui/icons';
 import { LazyChunkBoundary } from '@shared/ui/LazyChunkBoundary';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
@@ -20,6 +22,8 @@ type AIWorkspaceDockProps = {
   fieldContext: StudioFieldContext | null;
   onClose: () => void;
   onReturnToPreview: () => void;
+  onOpenProviderSettings?: (trigger?: HTMLButtonElement | null) => void;
+  onOpenAIInterview?: (trigger: HTMLButtonElement) => void;
 };
 
 const AIWorkspaceDock = ({
@@ -28,14 +32,18 @@ const AIWorkspaceDock = ({
   fieldContext,
   onClose,
   onReturnToPreview,
+  onOpenProviderSettings,
+  onOpenAIInterview,
 }: AIWorkspaceDockProps) => {
   const { t, loadAIProviderTranslations } = useI18n();
   const provider = useAIProviderClient();
   const launcher = useAIResumeEnhancementLauncher();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsCreated, setSettingsCreated] = useState(false);
   const [settingsPreparing, setSettingsPreparing] = useState(false);
   const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
   const settingsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const settingsLinkRef = useRef<HTMLButtonElement | null>(null);
   const enhancementTriggerRef = useRef<HTMLButtonElement | null>(null);
   const inlineMountRef = useRef<HTMLDivElement | null>(null);
   const inlineMountSnapshotRef = useRef<HTMLDivElement | null>(null);
@@ -54,18 +62,28 @@ const AIWorkspaceDock = ({
     };
   }, []);
 
-  const openProviderSettings = useCallback(async () => {
-    setSettingsPreparing(true);
-    setSettingsLoadFailed(false);
-    try {
-      await loadAIProviderTranslations();
-      setSettingsOpen(true);
-    } catch {
-      setSettingsLoadFailed(true);
-    } finally {
-      setSettingsPreparing(false);
-    }
-  }, [loadAIProviderTranslations]);
+  const openProviderSettings = useCallback(
+    async (trigger?: HTMLButtonElement | null) => {
+      const opener = trigger ?? settingsLinkRef.current ?? settingsTriggerRef.current;
+      if (opener) settingsTriggerRef.current = opener;
+      if (onOpenProviderSettings) {
+        onOpenProviderSettings(opener);
+        return;
+      }
+      setSettingsPreparing(true);
+      setSettingsLoadFailed(false);
+      try {
+        await loadAIProviderTranslations();
+        setSettingsCreated(true);
+        setSettingsOpen(true);
+      } catch {
+        setSettingsLoadFailed(true);
+      } finally {
+        setSettingsPreparing(false);
+      }
+    },
+    [loadAIProviderTranslations, onOpenProviderSettings],
+  );
 
   const requestEnhancement = useCallback(() => {
     const target: AIEnhancementTarget | null = fieldContext?.aiTarget ?? null;
@@ -96,7 +114,7 @@ const AIWorkspaceDock = ({
     >
       <header className="pc-ai-dock-header">
         <div className="pc-ai-dock-symbol" aria-hidden="true">
-          ✦
+          <StudioIcon name="sparkles" size={18} />
         </div>
         <div>
           <span className="pc-eyebrow">{t('editor.pcStudio.aiContext')}</span>
@@ -108,7 +126,7 @@ const AIWorkspaceDock = ({
           onClick={onClose}
           aria-label={t('editor.pcStudio.close')}
         >
-          ×
+          <StudioIcon name="close" size={16} />
         </button>
       </header>
 
@@ -143,7 +161,7 @@ const AIWorkspaceDock = ({
       >
         <div className="pc-ai-prompt-card">
           <span className="pc-ai-orbit" aria-hidden="true">
-            ✦
+            <StudioIcon name="sparkles" size={18} />
           </span>
           <h3>{t('editor.pcStudio.aiTitle')}</h3>
           <p>
@@ -162,7 +180,7 @@ const AIWorkspaceDock = ({
             type="button"
             onClick={requestEnhancement}
           >
-            <span aria-hidden="true">✦</span>
+            <StudioIcon name="sparkles" size={15} />
             {t('editor.pcStudio.requestSuggestion')}
           </button>
         ) : fieldContext && isSupported ? (
@@ -170,30 +188,29 @@ const AIWorkspaceDock = ({
             ref={settingsTriggerRef}
             className="pc-ai-primary-action"
             type="button"
-            onClick={() => void openProviderSettings()}
+            aria-haspopup="dialog"
+            onClick={(event) => void openProviderSettings(event.currentTarget)}
             disabled={settingsPreparing}
           >
-            <span aria-hidden="true">⚙</span>
+            <StudioIcon name="settings" size={15} />
             {settingsPreparing
               ? t('common.loadingFeature')
               : t('editor.pcStudio.configureProvider')}
           </button>
-        ) : (
-          <p className="pc-ai-supported-note">
-            {fieldContext ? t('editor.pcStudio.aiUnsupported') : t('editor.pcStudio.noField')}
-          </p>
-        )}
+        ) : fieldContext ? (
+          <p className="pc-ai-supported-note">{t('editor.pcStudio.aiUnsupported')}</p>
+        ) : null}
 
-        {provider.isConfigured && (
-          <button
-            ref={settingsTriggerRef}
-            className="pc-ai-settings-link"
-            type="button"
-            onClick={() => void openProviderSettings()}
-          >
-            {t('topbar.aiProviderSettings')}
-          </button>
-        )}
+        <button
+          ref={settingsLinkRef}
+          className="pc-ai-settings-link"
+          type="button"
+          aria-haspopup="dialog"
+          onClick={(event) => void openProviderSettings(event.currentTarget)}
+        >
+          <StudioIcon name="settings" size={14} />
+          <span>{t('topbar.aiProviderSettings')}</span>
+        </button>
 
         {settingsLoadFailed && (
           <div className="pc-ai-inline-error" role="alert">
@@ -210,8 +227,32 @@ const AIWorkspaceDock = ({
           data-testid="pc-ai-inline-mount"
         />
 
+        {onOpenAIInterview && (
+          <section className="pc-ai-interview-card" aria-label={t('editor.pcStudio.aiInterview')}>
+            <div className="pc-ai-interview-card-head">
+              <span className="pc-ai-interview-card-icon" aria-hidden="true">
+                <StudioIcon name="message-sparkles" size={15} />
+              </span>
+              <div>
+                <h4>{t('editor.pcStudio.aiInterview')}</h4>
+                <p>{t('editor.pcStudio.aiInterviewDesc')}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="pc-ai-interview-launch"
+              data-testid="pc-dock-ai-interview"
+              aria-haspopup="dialog"
+              onClick={(event) => onOpenAIInterview(event.currentTarget)}
+            >
+              <StudioIcon name="message-sparkles" size={14} />
+              <span>{t('editor.pcStudio.aiInterviewShort')}</span>
+            </button>
+          </section>
+        )}
+
         <div className="pc-ai-privacy-note">
-          <span aria-hidden="true">◈</span>
+          <StudioIcon name="shield" size={15} />
           <p>{t('editor.pcStudio.aiPrivacy')}</p>
         </div>
       </div>
@@ -222,24 +263,27 @@ const AIWorkspaceDock = ({
         </button>
       </footer>
 
-      <LazyChunkBoundary
-        renderError={(reload) => (
-          <div className="pc-ai-inline-error" role="alert">
-            <span>{t('common.featureFailedLoad')}</span>
-            <button type="button" onClick={reload}>
-              {t('common.reloadPage')}
-            </button>
-          </div>
-        )}
-      >
-        <Suspense fallback={null}>
-          <AIProviderSettingsDialog
-            open={settingsOpen}
-            onClose={() => setSettingsOpen(false)}
-            triggerRef={settingsTriggerRef}
-          />
-        </Suspense>
-      </LazyChunkBoundary>
+      {!onOpenProviderSettings && settingsCreated && (
+        <LazyChunkBoundary
+          renderError={(reload) => (
+            <div className="pc-ai-inline-error" role="alert">
+              <span>{t('common.featureFailedLoad')}</span>
+              <button type="button" onClick={reload}>
+                {t('common.reloadPage')}
+              </button>
+            </div>
+          )}
+        >
+          <Suspense fallback={null}>
+            <AIProviderSettingsDialog
+              open={settingsOpen}
+              onClose={() => setSettingsOpen(false)}
+              triggerRef={settingsTriggerRef}
+              variant="pc-studio"
+            />
+          </Suspense>
+        </LazyChunkBoundary>
+      )}
     </aside>
   );
   /* eslint-enable jsx-a11y/no-noninteractive-tabindex */

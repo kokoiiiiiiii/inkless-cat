@@ -40,15 +40,26 @@ const makeFieldContext = () => {
 
 const makeLauncher = () => ({ open: vi.fn(), closeInline: vi.fn() });
 
-const makeDock = (launcher: ReturnType<typeof makeLauncher>) => (
+const makeDock = (
+  launcher: ReturnType<typeof makeLauncher>,
+  overrides: {
+    fieldContext?: ReturnType<typeof makeFieldContext> | null;
+    onOpenProviderSettings?: (trigger?: HTMLButtonElement | null) => void;
+    onOpenAIInterview?: (trigger: HTMLButtonElement) => void;
+  } = {},
+) => (
   <I18nProvider>
     <AIResumeEnhancementLauncherContext.Provider value={launcher}>
       <AIWorkspaceDock
         moduleKey="personal"
         moduleLabel="Personal"
-        fieldContext={makeFieldContext()}
+        fieldContext={
+          overrides.fieldContext === undefined ? makeFieldContext() : overrides.fieldContext
+        }
         onClose={vi.fn()}
         onReturnToPreview={vi.fn()}
+        onOpenProviderSettings={overrides.onOpenProviderSettings}
+        onOpenAIInterview={overrides.onOpenAIInterview}
       />
     </AIResumeEnhancementLauncherContext.Provider>
   </I18nProvider>
@@ -87,5 +98,27 @@ describe('AIWorkspaceDock contextual launch', () => {
 
     rendered.unmount();
     expect(latestLauncher.closeInline).toHaveBeenCalledWith(mountNode);
+  });
+
+  it('exposes AI provider settings even without a field and delegates interview/settings triggers', () => {
+    const onOpenProviderSettings = vi.fn();
+    const onOpenAIInterview = vi.fn();
+    render(
+      makeDock(makeLauncher(), {
+        fieldContext: null,
+        onOpenProviderSettings,
+        onOpenAIInterview,
+      }),
+    );
+
+    const settingsButton = screen.getByRole('button', { name: 'AI 设置' });
+    expect(settingsButton.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(settingsButton);
+    expect(onOpenProviderSettings).toHaveBeenCalledWith(settingsButton);
+
+    const interviewButton = screen.getByTestId('pc-dock-ai-interview');
+    expect(interviewButton.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(interviewButton);
+    expect(onOpenAIInterview).toHaveBeenCalledWith(interviewButton);
   });
 });

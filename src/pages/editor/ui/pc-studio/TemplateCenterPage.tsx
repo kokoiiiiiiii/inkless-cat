@@ -5,6 +5,7 @@ import type { ActiveSectionKey, ResumeData } from '@entities/resume';
 import type { ResumeTemplate } from '@entities/template';
 import { ResumePreview } from '@features/resume-preview';
 import { useI18n } from '@shared/i18n';
+import { StudioIcon } from '@shared/ui/icons';
 import { TemplateThumbnail } from '@widgets/template-selector';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
@@ -175,7 +176,7 @@ const TemplateCenterPage = ({
           role="img"
           aria-label={t('template.gallery.thumbnailUnavailable')}
         >
-          <span aria-hidden="true">▧</span>
+          <StudioIcon name="layout-grid" size={15} />
           <span>{t('template.gallery.thumbnailUnavailableShort')}</span>
         </div>
       );
@@ -216,7 +217,7 @@ const TemplateCenterPage = ({
               </h3>
               {isCurrent && (
                 <span className="pc-template-card__current" role="status">
-                  <span aria-hidden="true">✓</span>
+                  <StudioIcon name="check" size={14} />
                   {t('template.gallery.current')}
                 </span>
               )}
@@ -365,7 +366,7 @@ const TemplateCenterPage = ({
         {missingCurrent && viewMode !== 'preview' && (
           <div className="pc-template-center__missing-current" role="alert">
             <span className="pc-template-center__missing-icon" aria-hidden="true">
-              !
+              <StudioIcon name="alert-triangle" size={16} />
             </span>
             <div>
               <strong>{t('template.gallery.missingTemplate')}</strong>
@@ -537,7 +538,7 @@ const TemplateCenterPage = ({
                 </label>
                 <div className="pc-template-search__control">
                   <span aria-hidden="true" className="pc-template-search__icon">
-                    ⌕
+                    <StudioIcon name="search" size={15} />
                   </span>
                   <input
                     id="pc-template-search"
@@ -554,7 +555,7 @@ const TemplateCenterPage = ({
                       onClick={() => setSearchQuery('')}
                       aria-label={t('template.gallery.clearSearch')}
                     >
-                      ×
+                      <StudioIcon name="close" size={13} />
                     </button>
                   )}
                 </div>
@@ -580,7 +581,9 @@ const TemplateCenterPage = ({
 
             {filteredEntries.length === 0 ? (
               <div className="pc-template-center__no-results" role="status" aria-live="polite">
-                <span aria-hidden="true">⌕</span>
+                <span className="pc-template-center__no-results-icon" aria-hidden="true">
+                  <StudioIcon name="search" size={22} />
+                </span>
                 <h2>{t('template.gallery.noResultsTitle')}</h2>
                 <p>
                   {searchValue

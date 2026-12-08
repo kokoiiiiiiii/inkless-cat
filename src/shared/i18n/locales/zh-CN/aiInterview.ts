@@ -289,6 +289,8 @@ export const aiInterview = {
     education: '教育经历 {index}',
     responsibilityBoundary: '请保留事实原有的职责归属前缀：个人负责、与团队协作或归属未说明。',
     previewTitle: '独立草稿预览',
+    targetRoleLabel: '目标岗位',
+    notProvided: '待补充',
     polishTitle: '可选的表达优化建议',
     polishDescription:
       '草稿由确定性映射构建，不调用 AI。你可以主动让 AI 优化已有叙述文字；AI 不能添加栏目或事实。建议会单独展示，只有你检查并采纳后才改动这份草稿。',

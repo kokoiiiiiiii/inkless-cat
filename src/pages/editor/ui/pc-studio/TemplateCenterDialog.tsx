@@ -1,5 +1,7 @@
+/* eslint-disable tailwindcss/no-custom-classname -- PC Studio uses scoped CSS classes defined in pc-studio.css. */
 import type { ResumeTemplate, TemplateUpdatePayload } from '@entities/template';
 import { useI18n } from '@shared/i18n';
+import { StudioIcon } from '@shared/ui/icons';
 import { TemplateSelector } from '@widgets/template-selector';
 import type { RefObject } from 'react';
 import { useEffect, useRef } from 'react';
@@ -114,7 +116,7 @@ const TemplateCenterDialog = ({
             onClick={onClose}
             aria-label={t('editor.pcStudio.close')}
           >
-            ×
+            <StudioIcon name="close" size={16} />
           </button>
         </header>
         <div className="pc-template-dialog-content">

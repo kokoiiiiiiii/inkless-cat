@@ -4,6 +4,7 @@ import type { PersonalSettings } from '@features/edit-module';
 import type { SectionFocusHandler } from '@features/modules-panel';
 import { useI18n } from '@shared/i18n';
 import { normalizePhotoDataUrl } from '@shared/lib/urls';
+import { StudioIcon } from '@shared/ui/icons';
 import { memo, useId } from 'react';
 
 import {
@@ -117,7 +118,7 @@ const PCStudioPersonalSection = memo(
             <span>{personal.title || t('modules.personal.fields.title.placeholder')}</span>
             {personal.location && (
               <small>
-                <span aria-hidden="true">⌖</span>
+                <StudioIcon name="map-pin" size={12} />
                 {personal.location}
               </small>
             )}
@@ -224,7 +225,7 @@ const PCStudioPersonalSection = memo(
           <summary>
             <span>{t('editor.pcStudio.morePersonalFields')}</span>
             <span aria-hidden="true" className={styles.chevron}>
-              ⌄
+              <StudioIcon name="chevron-down" size={14} />
             </span>
           </summary>
           <div className={styles.moreContent}>

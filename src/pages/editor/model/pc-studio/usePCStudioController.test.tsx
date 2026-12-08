@@ -231,4 +231,91 @@ describe('usePCStudioController Focus Preview', () => {
     expect(editorScrollContainer.scrollTop).toBe(92);
     expect(editorScrollContainer.scrollLeft).toBe(5);
   });
+
+  it('resolves personal.photo and custom section field labels without emitting missing-translation warnings', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { editor } = createEditor();
+    editor.resume.customSections = [
+      {
+        id: 'custom-1',
+        title: '证书资质',
+        mode: 'fields',
+        items: ['AWS Solutions Architect'],
+        text: '补充说明文本',
+        fields: [{ id: 'field-1', label: '证书名称', value: 'CKA' }],
+      },
+    ];
+
+    const { result } = renderHook(() => usePCStudioController(editor), { wrapper });
+
+    const cases: Array<{
+      sectionKey: string;
+      itemKey: string;
+      fieldPath: string;
+      expectedLabel: string;
+    }> = [
+      {
+        sectionKey: 'personal',
+        itemKey: 'personal',
+        fieldPath: 'personal.photo',
+        expectedLabel: '头像与预览显示',
+      },
+      {
+        sectionKey: 'custom:custom-1',
+        itemKey: 'custom-1',
+        fieldPath: 'customSections.custom-1.title',
+        expectedLabel: '模块名称',
+      },
+      {
+        sectionKey: 'custom:custom-1',
+        itemKey: 'custom-1',
+        fieldPath: 'customSections.custom-1.mode',
+        expectedLabel: '内容类型',
+      },
+      {
+        sectionKey: 'custom:custom-1',
+        itemKey: 'custom-1',
+        fieldPath: 'customSections.custom-1.items',
+        expectedLabel: '内容条目',
+      },
+      {
+        sectionKey: 'custom:custom-1',
+        itemKey: 'custom-1',
+        fieldPath: 'customSections.custom-1.text',
+        expectedLabel: '自由文本',
+      },
+      {
+        sectionKey: 'custom:custom-1',
+        itemKey: 'custom-1',
+        fieldPath: 'customSections.custom-1.fields.field-1.label',
+        expectedLabel: '字段名称',
+      },
+      {
+        sectionKey: 'custom:custom-1',
+        itemKey: 'custom-1',
+        fieldPath: 'customSections.custom-1.fields.field-1.value',
+        expectedLabel: '字段内容',
+      },
+      {
+        sectionKey: 'custom:custom-1',
+        itemKey: 'custom-1',
+        fieldPath: 'customSections.custom-1.unknownField',
+        expectedLabel: 'unknownField',
+      },
+    ];
+
+    for (const testCase of cases) {
+      act(() =>
+        result.current.modulesController.notifyFocus(
+          testCase.sectionKey,
+          testCase.itemKey,
+          testCase.fieldPath,
+        ),
+      );
+      expect(result.current.fieldContext?.fieldLabel).toBe(testCase.expectedLabel);
+    }
+
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
 });

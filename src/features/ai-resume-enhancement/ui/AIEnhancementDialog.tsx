@@ -1,4 +1,7 @@
+import './AIEnhancementDialog.css';
+
 import { useI18n } from '@shared/i18n';
+import { StudioIcon } from '@shared/ui/icons';
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -111,6 +114,10 @@ const AIEnhancementDialog = () => {
 
   if (!session) return null;
 
+  const isStudio =
+    typeof document !== 'undefined' && Boolean(document.querySelector('[data-testid="pc-studio"]'));
+  const studioPart = (part: string) => (isStudio ? part : undefined);
+
   const fieldLabel = getFieldLabel(session.target.kind, t);
   const modeKeys: AIEnhancementMode[] = ['professional', 'concise', 'expand', 'outcome'];
   const candidateValidation = validateEditedCandidate(
@@ -135,31 +142,57 @@ const AIEnhancementDialog = () => {
   })();
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/50 px-2 py-2 dark:bg-black/70 sm:px-6 sm:py-5">
+    <div
+      // eslint-disable-next-line tailwindcss/no-custom-classname -- Scoped PC Studio portal backdrop classes defined in AIEnhancementDialog.css.
+      className={`fixed inset-0 z-[70] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/50 px-2 py-2 sm:px-6 dark:bg-black/70 sm:py-5${isStudio ? ` ${'pc-enhance-backdrop'} ${'pc-studio-enhance-backdrop'}` : ''}`}
+      data-studio-variant={isStudio ? 'pc-studio' : undefined}
+      data-testid={isStudio ? 'pc-enhance-backdrop' : undefined}
+    >
       <div
         ref={dialogRef}
-        className="my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:max-h-[calc(100dvh-2.5rem)]"
+        className="my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-2xl sm:max-h-[calc(100dvh-2.5rem)] dark:border-slate-700 dark:bg-slate-900"
+        data-studio-variant={isStudio ? 'pc-studio' : undefined}
+        data-pc-enhance={studioPart('surface')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
       >
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 dark:border-slate-700 sm:px-6 sm:py-5">
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-slate-900 dark:text-white">
-              {t('aiEnhancement.title')}
-            </h2>
-            <p id={descriptionId} className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              {fieldLabel}
-            </p>
+        <header
+          className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 sm:px-6 sm:py-5 dark:border-slate-700"
+          data-pc-enhance={studioPart('header')}
+        >
+          <div className="min-w-0" data-pc-enhance={studioPart('header-copy')}>
+            {isStudio && (
+              <span data-pc-enhance="badge" aria-hidden="true">
+                <StudioIcon name="sparkles" size={18} />
+              </span>
+            )}
+            <div className="min-w-0">
+              <h2
+                id={titleId}
+                className="text-lg font-semibold text-slate-900 dark:text-white"
+                data-pc-enhance={studioPart('title')}
+              >
+                {t('aiEnhancement.title')}
+              </h2>
+              <p
+                id={descriptionId}
+                className="mt-1 text-sm text-slate-600 dark:text-slate-300"
+                data-pc-enhance={studioPart('subtitle')}
+              >
+                {fieldLabel}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             className={closeButtonClass}
+            data-pc-enhance={studioPart('close-btn')}
             onClick={close}
             aria-label={t('aiEnhancement.close')}
           >
-            <span aria-hidden="true">×</span>
+            {isStudio ? <StudioIcon name="close" size={15} /> : <span aria-hidden="true">×</span>}
           </button>
         </header>
 
@@ -207,7 +240,7 @@ const AIEnhancementDialog = () => {
               <h3 className="text-sm font-medium text-slate-800 dark:text-slate-100">
                 {t('aiEnhancement.original')}
               </h3>
-              <div className="mt-2 max-h-48 min-h-20 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-700 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-200">
+              <div className="mt-2 max-h-48 min-h-20 overflow-auto rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap text-slate-700 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-200">
                 {session.originalText || t('aiEnhancement.emptyOriginal')}
               </div>
             </div>
@@ -227,7 +260,7 @@ const AIEnhancementDialog = () => {
                     {t('aiEnhancement.structuredPreviewHint')}
                   </p>
                 )}
-                <div className="mt-2 max-h-56 min-h-24 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-brand-200 bg-brand-50/70 px-3 py-2.5 text-sm leading-6 text-slate-800 dark:border-brand-900 dark:bg-slate-950 dark:text-slate-100">
+                <div className="mt-2 max-h-56 min-h-24 overflow-auto rounded-xl border border-brand-200 bg-brand-50/70 px-3 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap text-slate-800 dark:border-brand-900 dark:bg-slate-950 dark:text-slate-100">
                   {session.preview || t('aiEnhancement.waitingForContent')}
                 </div>
               </section>
@@ -306,7 +339,10 @@ const AIEnhancementDialog = () => {
           </div>
         </div>
 
-        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/95 sm:px-6 sm:py-4">
+        <footer
+          className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 sm:px-6 sm:py-4 dark:border-slate-700 dark:bg-slate-900/95"
+          data-pc-enhance={studioPart('footer')}
+        >
           <button type="button" className={secondaryButtonClass} onClick={close}>
             {t('aiEnhancement.keepOriginal')}
           </button>

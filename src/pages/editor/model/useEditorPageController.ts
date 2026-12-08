@@ -114,6 +114,7 @@ export const useEditorPageController = () => {
     deferredActiveSections,
     modulesPanelController,
     addCustomSection,
+    appendCustomSection,
     removeCustomSection,
     reorderSections,
     toggleSection,

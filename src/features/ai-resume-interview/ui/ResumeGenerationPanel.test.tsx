@@ -860,6 +860,46 @@ describe('ResumeGenerationPanel', () => {
     expect(screen.getByText(/有冲突的候选事实不会进入草稿/u)).toBeTruthy();
   });
 
+  it('clearly separates empty name and confirmed targetRole in draft-header-fields and preview placeholders', () => {
+    const targetRoleOnlyFact = [
+      {
+        ...createResumeFact(
+          {
+            kind: 'targetRole',
+            sourceQuestionId: 'q-source',
+            sourceAnswerId: 'a-source',
+            value: '审计测试岗位',
+          },
+          session,
+          'manual',
+          6,
+        ),
+        id: 'fact-target-role-only',
+        status: 'confirmed' as const,
+      },
+    ];
+
+    render(
+      <I18nProvider>
+        <ResumeGenerationPanel session={session} facts={targetRoleOnlyFact} provider={provider} />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '构建草稿' }));
+
+    const headerFields = screen.getByTestId('draft-header-fields');
+    expect(headerFields.textContent).toContain('姓名：待补充');
+    expect(headerFields.textContent).toContain('目标岗位：审计测试岗位');
+
+    const draftSection = screen.getByTestId('generated-resume-draft');
+    const previewHeading = draftSection.querySelector('article.resume-preview h1');
+    const previewTitle = draftSection.querySelector('article.resume-preview h1 + p');
+    expect(previewHeading?.textContent).toBe('你的姓名');
+    expect(previewHeading?.getAttribute('data-placeholder')).toBe('true');
+    expect(previewTitle?.textContent).toBe('审计测试岗位');
+    expect(previewTitle?.getAttribute('data-placeholder')).toBeNull();
+  });
+
   it('refuses to replace a resume that changed after the confirmation snapshot', () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: '构建草稿' }));

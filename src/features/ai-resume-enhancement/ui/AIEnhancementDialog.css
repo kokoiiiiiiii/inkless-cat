@@ -1,0 +1,213 @@
+/*
+ * PC Studio V3 shell styling for AIEnhancementDialog when opened inside PC Studio.
+ * Portals render into document.body outside `.pc-studio`, so `--pc-*` light and
+ * `.dark` tokens are declared directly on `.pc-enhance-backdrop`.
+ */
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] {
+  --pc-ink: #172641;
+  --pc-muted: #667791;
+  --pc-line: #dce5f3;
+  --pc-field-line: #dce6f5;
+  --pc-surface-solid: #fff;
+  --pc-surface-soft: #f8fafe;
+  --pc-blue: #315cff;
+  --pc-blue-hover: #244ce8;
+  --pc-violet: #7466d9;
+  --pc-violet-soft: #f1eeff;
+  --pc-violet-line: #e1dbff;
+  --pc-focus-ring: rgba(49, 92, 255, 0.14);
+  --pc-shadow: 0 24px 70px rgba(24, 42, 73, 0.25);
+
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(8px);
+  font-family:
+    'Noto Sans SC',
+    'PingFang SC',
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.dark .pc-enhance-backdrop[data-studio-variant='pc-studio'] {
+  --pc-ink: #edf3fc;
+  --pc-muted: #a5b5cb;
+  --pc-line: #334761;
+  --pc-field-line: #465c7a;
+  --pc-surface-solid: #17253a;
+  --pc-surface-soft: #1d2d45;
+  --pc-blue: #5b7cff;
+  --pc-blue-hover: #7391ff;
+  --pc-violet: #a99dff;
+  --pc-violet-soft: rgba(116, 102, 217, 0.22);
+  --pc-violet-line: #4a4385;
+  --pc-focus-ring: rgba(91, 124, 255, 0.28);
+  --pc-shadow: 0 24px 70px rgba(0, 0, 0, 0.52);
+
+  background: rgba(2, 6, 23, 0.62);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] [data-pc-enhance='surface'] {
+  border: 1px solid var(--pc-line);
+  border-radius: 18px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+  box-shadow: var(--pc-shadow);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] [data-pc-enhance='header'] {
+  align-items: center;
+  border-color: var(--pc-line);
+  background: var(--pc-surface-solid);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] [data-pc-enhance='header-copy'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] [data-pc-enhance='badge'] {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid var(--pc-violet-line);
+  border-radius: 12px;
+  background: var(--pc-violet-soft);
+  color: var(--pc-violet);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] [data-pc-enhance='title'] {
+  color: var(--pc-ink);
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] [data-pc-enhance='subtitle'] {
+  margin-top: 2px;
+  color: var(--pc-muted);
+  font-size: 12px;
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] [data-pc-enhance='close-btn'] {
+  display: inline-grid;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--pc-line);
+  border-radius: 10px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-muted);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] [data-pc-enhance='close-btn']:hover {
+  border-color: #c7bcff;
+  color: var(--pc-violet);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] select,
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] textarea {
+  border-color: var(--pc-field-line);
+  border-radius: 12px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] select:focus,
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] textarea:focus {
+  border-color: var(--pc-blue);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--pc-focus-ring);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] .bg-slate-50 {
+  border-color: var(--pc-line);
+  border-radius: 12px;
+  background: var(--pc-surface-soft);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] .border-brand-200.bg-brand-50\/70 {
+  border-color: var(--pc-violet-line);
+  border-radius: 12px;
+  background: linear-gradient(150deg, #f5f3ff 0%, #eef4ff 100%);
+}
+
+.dark .pc-enhance-backdrop[data-studio-variant='pc-studio'] .border-brand-200.bg-brand-50\/70 {
+  border-color: var(--pc-violet-line);
+  background: linear-gradient(150deg, rgba(116, 102, 217, 0.18), rgba(49, 92, 255, 0.13));
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio'] [data-pc-enhance='footer'] {
+  border-color: var(--pc-line);
+  background: var(--pc-surface-solid);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio']
+  [data-pc-enhance='footer']
+  button.rounded-full {
+  min-height: 38px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio']
+  [data-pc-enhance='footer']
+  button.border-slate-200 {
+  border-color: var(--pc-line);
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio']
+  [data-pc-enhance='footer']
+  button.border-slate-200:hover:not(:disabled) {
+  border-color: #b8c9e7;
+  background: var(--pc-surface-soft);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio']
+  [data-pc-enhance='footer']
+  button.bg-brand-600 {
+  border: 1px solid var(--pc-blue);
+  background: var(--pc-blue);
+  color: #fff;
+  box-shadow: 0 5px 12px rgba(49, 92, 255, 0.18);
+}
+
+.pc-enhance-backdrop[data-studio-variant='pc-studio']
+  [data-pc-enhance='footer']
+  button.bg-brand-600:hover:not(:disabled) {
+  border-color: var(--pc-blue-hover);
+  background: var(--pc-blue-hover);
+}
+
+.dark
+  .pc-enhance-backdrop[data-studio-variant='pc-studio']
+  [data-pc-enhance='footer']
+  button.bg-brand-600 {
+  border-color: var(--pc-blue);
+  background: var(--pc-blue);
+  color: #fff;
+}
+
+@media (max-width: 639px) {
+  .pc-enhance-backdrop[data-studio-variant='pc-studio'] {
+    padding: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-enhance-backdrop[data-studio-variant='pc-studio'] * {
+    transition-duration: 0.01ms !important;
+  }
+}

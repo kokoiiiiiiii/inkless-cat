@@ -628,7 +628,7 @@ const ResumeGenerationPanel = ({
 
   return (
     <section
-      className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5"
+      className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-700 dark:bg-slate-900"
       aria-labelledby="resume-generation-heading"
       data-testid="resume-generation-panel"
     >
@@ -912,13 +912,13 @@ const ResumeGenerationPanel = ({
                     <p className="mt-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       {t('aiInterview.generation.polishOriginal')}
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-700 dark:text-slate-200">
+                    <p className="mt-1 text-xs leading-5 break-words whitespace-pre-wrap text-slate-700 dark:text-slate-200">
                       {suggestion.originalText}
                     </p>
                     <p className="mt-2 text-[11px] font-semibold text-brand-800 dark:text-brand-200">
                       {t('aiInterview.generation.polishSuggestion')}
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-800 dark:text-slate-100">
+                    <p className="mt-1 text-xs leading-5 break-words whitespace-pre-wrap text-slate-800 dark:text-slate-100">
                       {suggestion.suggestedText}
                     </p>
                     <p
@@ -968,6 +968,42 @@ const ResumeGenerationPanel = ({
             <h5 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
               {t('aiInterview.generation.previewTitle')}
             </h5>
+            <dl
+              className="mb-3 grid gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs sm:grid-cols-2 dark:border-slate-700 dark:bg-slate-900"
+              data-testid="draft-header-fields"
+            >
+              <div className="flex min-w-0 items-baseline gap-1">
+                <dt className="shrink-0 font-medium text-slate-500 dark:text-slate-400">
+                  {t('aiInterview.generation.fields.name')}
+                  {locale === 'zh-CN' ? '：' : ': '}
+                </dt>
+                <dd
+                  className={
+                    draft.resume.personal.fullName?.trim()
+                      ? 'truncate font-semibold text-slate-900 dark:text-white'
+                      : 'truncate text-slate-400 italic dark:text-slate-500'
+                  }
+                >
+                  {draft.resume.personal.fullName?.trim() ||
+                    t('aiInterview.generation.notProvided')}
+                </dd>
+              </div>
+              <div className="flex min-w-0 items-baseline gap-1">
+                <dt className="shrink-0 font-medium text-slate-500 dark:text-slate-400">
+                  {t('aiInterview.generation.targetRoleLabel')}
+                  {locale === 'zh-CN' ? '：' : ': '}
+                </dt>
+                <dd
+                  className={
+                    draft.resume.personal.title?.trim()
+                      ? 'truncate font-semibold text-slate-900 dark:text-white'
+                      : 'truncate text-slate-400 italic dark:text-slate-500'
+                  }
+                >
+                  {draft.resume.personal.title?.trim() || t('aiInterview.generation.notProvided')}
+                </dd>
+              </div>
+            </dl>
             <div className="max-h-[420px] overflow-auto rounded-lg bg-white p-2 inset-shadow-sm dark:bg-slate-900">
               <ResumePreview
                 resume={draft.resume}
@@ -978,7 +1014,7 @@ const ResumeGenerationPanel = ({
           </div>
 
           <details className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <summary className="cursor-pointer text-sm font-semibold text-slate-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-white">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-900 focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-hidden dark:text-white">
               {t('aiInterview.generation.editTitle')}
             </summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -1017,7 +1053,7 @@ const ResumeGenerationPanel = ({
             {draft.resume.experience.map((item, index) => (
               <fieldset
                 key={item.id}
-                className="mt-4 grid gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700 sm:grid-cols-2"
+                className="mt-4 grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2 dark:border-slate-700"
               >
                 <legend className="px-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   {t('aiInterview.generation.experience', { index: index + 1 })}
@@ -1049,7 +1085,7 @@ const ResumeGenerationPanel = ({
             {draft.resume.projects.map((item, index) => (
               <fieldset
                 key={item.id}
-                className="mt-4 grid gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700 sm:grid-cols-2"
+                className="mt-4 grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2 dark:border-slate-700"
               >
                 <legend className="px-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   {t('aiInterview.generation.project', { index: index + 1 })}
@@ -1081,7 +1117,7 @@ const ResumeGenerationPanel = ({
             {draft.resume.education.map((item, index) => (
               <fieldset
                 key={item.id}
-                className="mt-4 grid gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700 sm:grid-cols-2"
+                className="mt-4 grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2 dark:border-slate-700"
               >
                 <legend className="px-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   {t('aiInterview.generation.education', { index: index + 1 })}
@@ -1125,7 +1161,7 @@ const ResumeGenerationPanel = ({
               <label className="mt-3 flex min-h-11 items-start gap-3 text-sm leading-5 text-rose-950 dark:text-rose-100">
                 <input
                   type="checkbox"
-                  className="mt-1 size-4 rounded-sm border-rose-400 accent-rose-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400"
+                  className="mt-1 size-4 rounded-sm border-rose-400 accent-rose-700 focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-hidden"
                   checked={replacementAcknowledged}
                   onChange={(event) => {
                     replacementAcknowledgedRef.current = event.target.checked;

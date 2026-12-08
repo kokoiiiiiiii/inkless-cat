@@ -323,6 +323,8 @@ export const aiInterview = {
     responsibilityBoundary:
       'Keep each responsibility prefix: personally owned, shared with the team, or ownership unspecified.',
     previewTitle: 'Separate draft preview',
+    targetRoleLabel: 'Target role',
+    notProvided: 'Not provided',
     polishTitle: 'Optional wording suggestions',
     polishDescription:
       'The draft is built without AI. If you choose, AI can suggest edits to existing prose only; it cannot add sections or facts. Suggestions stay separate until you review and use them.',

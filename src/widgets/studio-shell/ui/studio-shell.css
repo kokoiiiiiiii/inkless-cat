@@ -25,10 +25,8 @@
 .studio-brand__mark {
   display: block;
   flex: 0 0 40px;
-  border: 1px solid var(--studio-color-border);
-  border-radius: 13px;
-  background: #fff;
-  object-fit: cover;
+  border-radius: 25%;
+  box-shadow: 0 6px 16px rgba(49, 92, 255, 0.22);
 }
 
 .studio-brand__copy {
@@ -622,7 +620,7 @@
     flex-basis: 38px;
     width: 38px;
     height: 38px;
-    border-radius: 12px;
+    border-radius: 25%;
   }
 
   .studio-brand__copy strong {

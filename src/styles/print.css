@@ -1,7 +1,7 @@
 @media print {
   @page {
     size: A4;
-    margin: 12mm;
+    margin: 10mm;
   }
 
   body {
@@ -33,8 +33,31 @@
 
   .resume-preview {
     min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    gap: 1.125rem !important;
   }
 
+  .resume-preview > div:first-child {
+    gap: 1rem !important;
+    padding-bottom: 1rem !important;
+  }
+
+  .resume-preview section {
+    break-inside: auto;
+  }
+
+  .resume-preview .space-y-4 > :not(:last-child) {
+    margin-block-end: 0.625rem !important;
+  }
+
+  .resume-preview .space-y-3 > :not(:last-child) {
+    margin-block-end: 0.5rem !important;
+  }
+
+  .resume-preview section > div:first-child,
   .resume-preview h1,
   .resume-preview h2,
   .resume-preview h3,
@@ -45,5 +68,10 @@
   .resume-preview li,
   .resume-preview dl > div {
     break-inside: avoid-page;
+  }
+
+  .resume-preview p {
+    orphans: 2;
+    widows: 2;
   }
 }

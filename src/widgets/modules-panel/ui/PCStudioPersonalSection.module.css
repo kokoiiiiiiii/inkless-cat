@@ -24,7 +24,7 @@
 .heading p {
   margin: 5px 0 0;
   color: var(--pc-muted);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -39,7 +39,7 @@
   border-radius: 999px;
   background: #f2faf6;
   color: #246d53;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -104,7 +104,7 @@
 
 .identityCopy > span {
   color: var(--pc-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
 }
 
@@ -114,7 +114,7 @@
   gap: 4px;
   overflow: hidden;
   color: #72819a;
-  font-size: 9px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -131,22 +131,22 @@
   align-content: start;
   gap: 5px;
   color: #65758f;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .field input:not([type='checkbox']):not([type='radio']):not([type='range']) {
   min-height: 40px;
   padding-inline: 11px;
   border-radius: 12px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .fieldError {
   color: #b1394e;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 550;
 }
 
@@ -175,27 +175,33 @@
 
 .summaryHeading label {
   color: var(--pc-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .summaryHeading p {
   margin: 0;
   color: var(--pc-muted);
-  font-size: 9px;
-  line-height: 1.35;
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .summaryHeading button {
   min-height: 30px;
   flex: 0 0 auto;
   padding-inline: 11px;
-  border: 0;
+  border: 1px solid #d5e0ff;
   border-radius: 9px;
   background: #eaf0ff;
   color: #315cff;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 650;
+}
+
+.summaryHeading button:hover {
+  border-color: #b6c7ff;
+  background: #dfe8ff;
+  color: #244ce8;
 }
 
 .summary textarea {
@@ -206,8 +212,8 @@
   background: transparent;
   box-shadow: none;
   color: #30415d;
-  font-size: 10px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .summary textarea:hover,
@@ -223,8 +229,8 @@
   justify-content: space-between;
   gap: 8px;
   color: #73819a;
-  font-size: 9px;
-  line-height: 1.35;
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .summaryFooter output {
@@ -245,7 +251,7 @@
   justify-content: space-between;
   gap: 12px;
   color: #536580;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   cursor: pointer;
   list-style: none;
@@ -256,6 +262,8 @@
 }
 
 .chevron {
+  display: inline-grid;
+  place-items: center;
   color: #7c8ca5;
   transition: transform 120ms ease;
 }
@@ -283,7 +291,7 @@
 .moreBlock h4 {
   margin: 0;
   color: var(--pc-ink);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -302,7 +310,7 @@
   border-radius: 10px;
   background: var(--pc-surface-solid);
   color: var(--pc-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .settingRow {
@@ -352,7 +360,7 @@
   justify-content: space-between;
   gap: 10px;
   color: var(--pc-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 650;
 }
 
@@ -382,7 +390,30 @@
   border: 1px dashed #d5dfed;
   border-radius: 9px;
   color: var(--pc-muted);
-  font-size: 10px;
+  font-size: 11px;
+}
+
+:global(.dark) .dataBadge {
+  border-color: #1f5a46;
+  background: rgba(13, 138, 104, 0.16);
+  color: #8fdcc0;
+}
+
+:global(.dark) .avatar {
+  background: rgba(49, 92, 255, 0.22);
+  color: #9eb6ff;
+}
+
+:global(.dark) .identityCopy small,
+:global(.dark) .field,
+:global(.dark) .summaryFooter,
+:global(.dark) .summaryFooter output,
+:global(.dark) .chevron {
+  color: var(--pc-muted);
+}
+
+:global(.dark) .fieldError {
+  color: #f3a9b7;
 }
 
 :global(.dark) .identityCard,
@@ -393,20 +424,62 @@
   background: var(--pc-surface-solid);
 }
 
+:global(.dark) .summaryHeading button {
+  border: 1px solid rgba(145, 130, 246, 0.38);
+  background: rgba(116, 102, 217, 0.24);
+  color: #ddd6ff;
+}
+
+:global(.dark) .summaryHeading button:hover {
+  border-color: rgba(164, 152, 255, 0.54);
+  background: rgba(116, 102, 217, 0.36);
+  color: #f3efff;
+}
+
 :global(.dark) .summary textarea {
   color: var(--pc-ink);
 }
 
 :global(.dark) .summary textarea:hover,
 :global(.dark) .summary textarea:focus {
+  border-color: #6382f5;
+  background: var(--pc-surface-soft);
+  box-shadow: 0 0 0 3px rgba(96, 130, 255, 0.2);
+}
+
+:global(.dark) .more > summary {
+  color: #c9d7ec;
+}
+
+:global(.dark) .moreBlock {
+  border-color: var(--pc-line);
   background: var(--pc-surface-soft);
 }
 
+:global(.dark) .extraEmpty {
+  border-color: var(--pc-line);
+  color: var(--pc-muted);
+}
+
 @media (max-width: 699px) {
+  .heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .summaryHeading {
+    flex-wrap: wrap;
+  }
+
   .fields,
   .photoEditor,
   .labelOverrides,
   .extraGrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .field input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .summary textarea {
+    font-size: 14px;
   }
 }

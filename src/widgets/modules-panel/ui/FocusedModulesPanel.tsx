@@ -48,10 +48,11 @@ export const FocusedModulesPanel = ({
     getSectionRef,
     handleDeleteCustomSection,
   } = controller;
-  const stableFieldIdentity = personalPresentation === 'pc-studio';
+  const presentation = personalPresentation === 'pc-studio' ? 'pc-studio' : 'standard';
+  const stableFieldIdentity = presentation === 'pc-studio';
 
   if (selectedKey === 'personal') {
-    if (personalPresentation === 'pc-studio') {
+    if (presentation === 'pc-studio') {
       return (
         <PCStudioPersonalSection
           personal={resume.personal}
@@ -101,6 +102,7 @@ export const FocusedModulesPanel = ({
         onListChange={handleArrayListChange}
         notifyFocus={notifyFocus}
         stableFieldIdentity={stableFieldIdentity}
+        presentation={presentation}
         sectionRef={getSectionRef(sectionKey)}
       />
     );
@@ -125,6 +127,7 @@ export const FocusedModulesPanel = ({
         onRemove={handleDeleteCustomSection}
         notifyFocus={notifyFocus}
         stableFieldIdentity={stableFieldIdentity}
+        presentation={presentation}
         sectionRef={getSectionRef(selectedKey)}
       />
     );

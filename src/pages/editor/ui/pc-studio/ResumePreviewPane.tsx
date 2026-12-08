@@ -1,8 +1,10 @@
+/* eslint-disable tailwindcss/no-custom-classname -- PC Studio uses scoped CSS classes defined in pc-studio.css. */
 import type { ActiveSectionKey, ResumeData } from '@entities/resume';
 import type { TemplateTheme } from '@entities/template';
 import type { RegisterSectionRef } from '@features/resume-preview';
 import { ResumePreview } from '@features/resume-preview';
 import { useI18n } from '@shared/i18n';
+import { StudioIcon } from '@shared/ui/icons';
 
 import {
   PC_PREVIEW_A4_HEIGHT,
@@ -76,7 +78,7 @@ const ResumePreviewPane = ({
             aria-label={t('editor.pcStudio.zoomOut')}
             title={t('editor.pcStudio.zoomOut')}
           >
-            −
+            <StudioIcon name="minus" size={14} />
           </button>
           <output data-testid="pc-preview-zoom-value" aria-label={`${zoomPercent}%`}>
             {zoomPercent}%
@@ -89,7 +91,7 @@ const ResumePreviewPane = ({
             aria-label={t('editor.pcStudio.zoomIn')}
             title={t('editor.pcStudio.zoomIn')}
           >
-            ＋
+            <StudioIcon name="plus" size={14} />
           </button>
           <button
             className="pc-fit-button"

@@ -1,4 +1,7 @@
+/* eslint-disable tailwindcss/no-custom-classname -- PC Studio uses scoped CSS classes defined in pc-studio.css. */
 import { useI18n } from '@shared/i18n';
+import { BrandLogo } from '@shared/ui/brand';
+import { StudioIcon } from '@shared/ui/icons';
 import type { KeyboardEvent, RefObject } from 'react';
 
 import type { LocalSaveStatus } from '../../model/pc-studio/useLocalSaveStatus';
@@ -88,7 +91,7 @@ const StudioHeader = ({
     <header className="pc-studio-header">
       <div className="pc-brand-lockup" aria-label="Inkless Cat">
         <span className="pc-brand-mark" aria-hidden="true">
-          ✦
+          <BrandLogo size={36} />
         </span>
         <span className="pc-brand-wordmark">
           <strong>inkless cat</strong>
@@ -114,7 +117,7 @@ const StudioHeader = ({
           aria-controls="pc-template-center"
           onClick={onOpenTemplates}
         >
-          <span aria-hidden="true">▦</span>
+          <StudioIcon name="layout-grid" size={15} />
           <span>{t('editor.pcStudio.template')}</span>
         </button>
         <button
@@ -123,7 +126,7 @@ const StudioHeader = ({
           onClick={onToggleAI}
           aria-expanded={aiOpen}
         >
-          <span aria-hidden="true">✦</span>
+          <StudioIcon name="sparkles" size={15} />
           <span>{t('editor.pcStudio.ai')}</span>
         </button>
         <button
@@ -132,7 +135,7 @@ const StudioHeader = ({
           onClick={onTogglePreview}
           aria-pressed={previewActive}
         >
-          <span aria-hidden="true">◉</span>
+          <StudioIcon name={previewActive ? 'edit' : 'eye'} size={15} />
           <span>{previewActive ? t('editor.pcStudio.edit') : t('editor.pcStudio.preview')}</span>
         </button>
         <div className="pc-history-controls" aria-label={t('editor.pcStudio.workspace')}>
@@ -143,7 +146,7 @@ const StudioHeader = ({
             title={t('editor.pcStudio.unavailable')}
             aria-label={`${t('editor.pcStudio.undo')} · ${t('editor.pcStudio.unavailable')}`}
           >
-            <span aria-hidden="true">↶</span>
+            <StudioIcon name="undo" size={15} />
           </button>
           <button
             className={iconButtonClass}
@@ -152,13 +155,13 @@ const StudioHeader = ({
             title={t('editor.pcStudio.unavailable')}
             aria-label={`${t('editor.pcStudio.redo')} · ${t('editor.pcStudio.unavailable')}`}
           >
-            <span aria-hidden="true">↷</span>
+            <StudioIcon name="redo" size={15} />
           </button>
         </div>
         <div className="pc-export-menu">
           <details>
             <summary className="pc-header-button pc-header-button--primary">
-              <span aria-hidden="true">⇩</span>
+              <StudioIcon name="download" size={15} />
               <span>{t('editor.pcStudio.export')}</span>
             </summary>
             <div
@@ -190,14 +193,14 @@ const StudioHeader = ({
           aria-label={theme === 'light' ? t('topbar.themeDark') : t('topbar.themeLight')}
           title={theme === 'light' ? t('topbar.themeDark') : t('topbar.themeLight')}
         >
-          <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
+          <StudioIcon name={theme === 'light' ? 'moon' : 'sun'} size={15} />
         </button>
         <button
           className="pc-header-button pc-header-button--quiet pc-exit-button"
           type="button"
           onClick={onExit}
         >
-          <span aria-hidden="true">↩</span>
+          <StudioIcon name="log-out" size={15} />
           <span>{t('editor.pcStudio.exit')}</span>
         </button>
       </nav>

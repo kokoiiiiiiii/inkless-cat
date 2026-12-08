@@ -1,5 +1,14 @@
-import { getCustomSectionKey, sectionOrder } from '@entities/module';
-import { type ActiveSectionKey, useResumeStore } from '@entities/resume';
+import {
+  extractCustomSectionId,
+  getCustomSectionKey,
+  isCustomSectionKey,
+  sectionOrder,
+} from '@entities/module';
+import {
+  type ActiveSectionKey,
+  type ResumeCustomSectionMode,
+  useResumeStore,
+} from '@entities/resume';
 import { useI18n } from '@shared/i18n';
 import {
   type SyntheticEvent,
@@ -52,6 +61,31 @@ const isSelectionField = (
   element: HTMLElement,
 ): element is HTMLInputElement | HTMLTextAreaElement =>
   element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement;
+
+const KNOWN_RESUME_LABEL_FIELDS = new Set([
+  'label',
+  'url',
+  'company',
+  'role',
+  'location',
+  'startDate',
+  'endDate',
+  'school',
+  'degree',
+  'details',
+  'name',
+  'summary',
+  'link',
+  'title',
+  'items',
+  'issuer',
+  'year',
+  'level',
+  'text',
+  'value',
+  'mode',
+  'photo',
+]);
 
 const getModuleKey = (sectionKey: string): StudioModuleKey | null => {
   if (sectionKey === 'summary') return 'personal';
@@ -109,10 +143,23 @@ export const usePCStudioController = (editor: UseEditorPageControllerResult) => 
       if (fieldId === 'personal.email') return t('modules.personal.fields.email.label');
       if (fieldId === 'personal.phone') return t('modules.personal.fields.phone.label');
       if (fieldId === 'personal.location') return t('modules.personal.fields.location.label');
+      if (fieldId === 'personal.photo') return t('editor.pcStudio.photoSettings');
       if (fieldId.startsWith('personal.extras.')) {
         return fieldId.endsWith('.label')
           ? t('modules.personal.extras.label.label')
           : t('modules.personal.extras.value.label');
+      }
+      if (fieldId.startsWith('customSections.')) {
+        if (fieldId.endsWith('.title')) return t('modules.customSection.nameLabel');
+        if (fieldId.endsWith('.mode')) return t('modules.customSection.modeLabel');
+        if (fieldId.endsWith('.items')) return t('modules.customSection.listLabel');
+        if (fieldId.endsWith('.text')) return t('modules.customSection.textLabel');
+        if (fieldId.includes('.fields.') && fieldId.endsWith('.label')) {
+          return t('modules.customSection.fieldNameLabel');
+        }
+        if (fieldId.includes('.fields.') && fieldId.endsWith('.value')) {
+          return t('modules.customSection.fieldValueLabel');
+        }
       }
 
       const fieldName = fieldId.split('.').at(-1) ?? fieldId;
@@ -123,6 +170,9 @@ export const usePCStudioController = (editor: UseEditorPageControllerResult) => 
       }
       if (sectionKey === 'projects' && fieldName === 'summary') {
         return t('editor.pcStudio.projectSummary');
+      }
+      if (!KNOWN_RESUME_LABEL_FIELDS.has(fieldName)) {
+        return fieldName;
       }
       const labelKey = `modules.resume.labels.${fieldName}`;
       const resolvedLabel = t(labelKey);
@@ -319,6 +369,28 @@ export const usePCStudioController = (editor: UseEditorPageControllerResult) => 
     [updateSelectionRange],
   );
 
+  const { appendCustomSection } = editor;
+
+  const createCustomModule = useCallback(
+    (title?: string, mode?: ResumeCustomSectionMode) => {
+      const newKey = appendCustomSection(title, mode);
+      if (newKey) {
+        selectModule(newKey);
+      }
+      return newKey;
+    },
+    [appendCustomSection, selectModule],
+  );
+
+  useEffect(() => {
+    if (!isCustomSectionKey(activeModule)) return;
+    const customId = extractCustomSectionId(activeModule);
+    const exists = (editor.resume.customSections ?? []).some((item) => item.id === customId);
+    if (!exists) {
+      selectModule('personal');
+    }
+  }, [activeModule, editor.resume.customSections, selectModule]);
+
   const openAI = useCallback(() => {
     if (previewFocus || compactMode === 'preview') pendingFocusRestoreRef.current = true;
     setPreviewFocus(false);
@@ -339,6 +411,8 @@ export const usePCStudioController = (editor: UseEditorPageControllerResult) => 
     moduleTitle,
     modulesController,
     selectModule,
+    createCustomModule,
+    removeCustomSection: editor.removeCustomSection,
     captureEditorSelection,
     aiOpen,
     openAI,

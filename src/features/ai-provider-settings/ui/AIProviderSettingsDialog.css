@@ -1,0 +1,355 @@
+/*
+ * PC Studio V3 surface for AIProviderSettingsDialog (variant="pc-studio").
+ * The dialog portals into document.body, outside `.pc-studio`, so the studio
+ * tokens are redeclared on the backdrop root. Every rule is scoped to the
+ * `pc-studio` variant, so the standard editor dialog is untouched.
+ * Unlayered rules intentionally override the layered Tailwind utilities.
+ */
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] {
+  --pc-ink: #172641;
+  --pc-muted: #667791;
+  --pc-line: #dce5f3;
+  --pc-surface-solid: #fff;
+  --pc-surface-soft: #f8fafe;
+  --pc-blue: #315cff;
+  --pc-blue-hover: #244ce8;
+  --pc-blue-soft: #eaf0ff;
+  --pc-violet: #7466d9;
+  --pc-violet-soft: #f1eeff;
+  --pc-violet-line: #e1dbff;
+  --pc-field-line: #dce6f5;
+  --pc-focus-ring: rgba(49, 92, 255, 0.14);
+  --pc-success-line: #d8ebdf;
+  --pc-success-bg: rgba(240, 250, 244, 0.92);
+  --pc-success-ink: #22674f;
+  --pc-success-dot: #0d8a68;
+  --pc-neutral-line: #d9e4f4;
+  --pc-neutral-bg: rgba(248, 250, 254, 0.92);
+  --pc-neutral-ink: #61728a;
+  --pc-neutral-dot: #7790b5;
+  --pc-error-line: #f0cfd4;
+  --pc-error-bg: #fff2f4;
+  --pc-error-ink: #a1364a;
+  --pc-error-dot: #c84f66;
+  --pc-shadow: 0 24px 70px rgba(24, 42, 73, 0.25);
+
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(8px);
+  font-family:
+    'Noto Sans SC',
+    'PingFang SC',
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.dark .pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] {
+  --pc-ink: #edf3fc;
+  --pc-muted: #a5b5cb;
+  --pc-line: #334761;
+  --pc-surface-solid: #17253a;
+  --pc-surface-soft: #1d2d45;
+  --pc-blue: #5b7cff;
+  --pc-blue-hover: #7391ff;
+  --pc-blue-soft: rgba(91, 124, 255, 0.16);
+  --pc-violet: #a99dff;
+  --pc-violet-soft: rgba(116, 102, 217, 0.22);
+  --pc-violet-line: #4a4385;
+  --pc-field-line: #465c7a;
+  --pc-focus-ring: rgba(91, 124, 255, 0.28);
+  --pc-success-line: #1f5a46;
+  --pc-success-bg: rgba(13, 138, 104, 0.14);
+  --pc-success-ink: #8fdcc0;
+  --pc-success-dot: #34c493;
+  --pc-neutral-line: #3a4f6c;
+  --pc-neutral-bg: rgba(29, 45, 69, 0.92);
+  --pc-neutral-ink: #a5b5cb;
+  --pc-neutral-dot: #8aa2c6;
+  --pc-error-line: #6b2f3c;
+  --pc-error-bg: rgba(200, 79, 102, 0.14);
+  --pc-error-ink: #f3a9b7;
+  --pc-error-dot: #e2768b;
+  --pc-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+
+  background: rgba(2, 6, 23, 0.6);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-surface {
+  width: min(560px, 100%);
+  max-width: 560px;
+  padding: 22px 22px 18px;
+  border: 1px solid var(--pc-line);
+  border-radius: 18px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+  box-shadow: var(--pc-shadow);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-header {
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--pc-line);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] [data-pcsd='badge'] {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid var(--pc-violet-line);
+  border-radius: 12px;
+  background: var(--pc-violet-soft);
+  color: var(--pc-violet);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] [data-pcsd='heading'] {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 2px;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] [data-pcsd='eyebrow'] {
+  color: var(--pc-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-title {
+  margin: 0;
+  color: var(--pc-ink);
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-description {
+  margin-top: 2px;
+  color: var(--pc-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-close {
+  display: inline-grid;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--pc-line);
+  border-radius: 10px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-muted);
+  box-shadow: none;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-close:hover {
+  border-color: #c7bcff;
+  color: var(--pc-violet);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-label {
+  margin-bottom: 6px;
+  color: var(--pc-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-help {
+  margin-top: 5px;
+  color: var(--pc-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-input {
+  min-height: 40px;
+  padding-inline: 12px;
+  border: 1px solid var(--pc-field-line);
+  border-radius: 12px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+  font-size: 12px;
+  box-shadow: 0 1px 2px rgba(54, 80, 121, 0.025);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-input:hover {
+  border-color: #b7c8e6;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-input:focus,
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-input:focus-visible {
+  border-color: var(--pc-blue);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--pc-focus-ring);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-note {
+  margin-top: 18px;
+  padding: 12px 13px;
+  border: 1px solid var(--pc-line);
+  border-radius: 12px;
+  background: var(--pc-surface-soft);
+  color: var(--pc-muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-status {
+  min-height: 0;
+  margin-top: 14px;
+  color: var(--pc-muted);
+  font-size: 11px;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-status[data-tone] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--pc-neutral-line);
+  border-radius: 11px;
+  background: var(--pc-neutral-bg);
+  color: var(--pc-neutral-ink);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-status[data-tone]::before {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--pc-neutral-dot);
+  box-shadow: 0 0 0 3px rgba(119, 144, 181, 0.14);
+  content: '';
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-status[data-tone='success'] {
+  border-color: var(--pc-success-line);
+  background: var(--pc-success-bg);
+  color: var(--pc-success-ink);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio']
+  .pcsd-status[data-tone='success']::before {
+  background: var(--pc-success-dot);
+  box-shadow: 0 0 0 3px rgba(13, 138, 104, 0.12);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-status[data-tone='error'] {
+  border-color: var(--pc-error-line);
+  background: var(--pc-error-bg);
+  color: var(--pc-error-ink);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio']
+  .pcsd-status[data-tone='error']::before {
+  background: var(--pc-error-dot);
+  box-shadow: 0 0 0 3px rgba(200, 79, 102, 0.12);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-status[data-tone='progress'] {
+  border-color: #c8d5ff;
+  background: var(--pc-blue-soft);
+  color: var(--pc-blue);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio']
+  .pcsd-status[data-tone='progress']::before {
+  background: var(--pc-blue);
+  box-shadow: 0 0 0 3px var(--pc-focus-ring);
+}
+
+.dark
+  .pc-studio-dialog-backdrop[data-studio-variant='pc-studio']
+  .pcsd-status[data-tone='progress'] {
+  border-color: #3a4f8a;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-footer {
+  margin-top: 16px;
+  gap: 8px;
+  border-color: var(--pc-line);
+  background: color-mix(in srgb, var(--pc-surface-solid) 95%, transparent);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-secondary,
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-primary {
+  min-height: 38px;
+  padding-inline: 14px;
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 650;
+  box-shadow: none;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-secondary {
+  border: 1px solid var(--pc-line);
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-secondary:hover:not(:disabled) {
+  border-color: #b8c9e7;
+  background: var(--pc-surface-soft);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-primary {
+  border: 1px solid var(--pc-blue);
+  background: var(--pc-blue);
+  color: #fff;
+  box-shadow: 0 5px 12px rgba(49, 92, 255, 0.18);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-primary:hover:not(:disabled) {
+  border-color: var(--pc-blue-hover);
+  background: var(--pc-blue-hover);
+}
+
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-secondary:focus-visible,
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-primary:focus-visible,
+.pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-close:focus-visible {
+  outline: 2px solid var(--pc-blue);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+@media (max-width: 639px) {
+  .pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] {
+    padding: 10px;
+  }
+
+  .pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-surface {
+    padding: 18px 16px 0;
+  }
+
+  .pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] .pcsd-footer {
+    margin-inline: -16px;
+    padding: 12px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-studio-dialog-backdrop[data-studio-variant='pc-studio'] * {
+    transition-duration: 0.01ms !important;
+  }
+}
