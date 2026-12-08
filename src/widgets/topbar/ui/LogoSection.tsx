@@ -1,7 +1,5 @@
 import { useI18n } from '@shared/i18n';
-
-const inklessCatLogoWebp = new URL('../../../assets/inkless-cat-256.webp', import.meta.url).href;
-const inklessCatLogoPng = new URL('../../../assets/inkless-cat-256.png', import.meta.url).href;
+import { BrandLogo } from '@shared/ui/brand';
 
 const LogoSection = () => {
   const { t } = useI18n();
@@ -10,16 +8,13 @@ const LogoSection = () => {
   const githubLabel = t('topbar.githubLabel');
   return (
     <div className="flex items-center gap-3">
-      <picture>
-        <source srcSet={inklessCatLogoWebp} type="image/webp" />
-        <img
-          src={inklessCatLogoPng}
-          alt={logoAlt === 'topbar.logoAlt' ? 'Inkless Cat logo' : logoAlt}
-          className="size-10 rounded-full border border-slate-200/70 bg-white object-cover inset-shadow-sm inset-shadow-brand-200/60 dark:border-slate-700 dark:bg-slate-900"
-        />
-      </picture>
+      <BrandLogo
+        size={40}
+        label={logoAlt === 'topbar.logoAlt' ? 'Inkless Cat logo' : logoAlt}
+        className="shrink-0"
+      />
       <div className="flex flex-col">
-        <span className="text-base font-semibold tracking-wide text-slate-900 dark:text-white sm:text-lg">
+        <span className="text-base font-semibold tracking-wide text-slate-900 sm:text-lg dark:text-white">
           Inkless Cat
         </span>
         <span className="text-sm font-medium text-slate-500 dark:text-slate-400">

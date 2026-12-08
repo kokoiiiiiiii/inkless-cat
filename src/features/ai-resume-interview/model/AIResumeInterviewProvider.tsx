@@ -8,17 +8,22 @@ import type { AIInterviewProviderClient } from './types';
 
 const AIResumeInterviewRuntime = lazy(() => import('../ui/AIResumeInterviewRuntime'));
 
+export type AIResumeInterviewVariant = 'standard' | 'pc-studio';
+
 type AIResumeInterviewProviderProps = {
   children: ReactNode;
   provider: AIInterviewProviderClient;
   onOpenProviderSettings: () => void;
   settingsTriggerRef?: RefObject<HTMLButtonElement | null>;
+  /** `pc-studio` applies the PC Studio V3 shell styling to the interview dialog. */
+  variant?: AIResumeInterviewVariant;
 };
 
 export const AIResumeInterviewProvider = ({
   children,
   provider,
   onOpenProviderSettings,
+  variant = 'standard',
 }: AIResumeInterviewProviderProps) => {
   const { loadAIInterviewTranslations, t } = useI18n();
   const [runtimeCreated, setRuntimeCreated] = useState(false);
@@ -69,7 +74,7 @@ export const AIResumeInterviewProvider = ({
       )}
       {loadFailed && (
         <div
-          className="fixed bottom-4 right-4 z-[100] max-w-sm rounded-xl border border-rose-300 bg-white p-4 text-sm text-slate-900 shadow-xl dark:border-rose-800 dark:bg-slate-950 dark:text-slate-100"
+          className="fixed right-4 bottom-4 z-[100] max-w-sm rounded-xl border border-rose-300 bg-white p-4 text-sm text-slate-900 shadow-xl dark:border-rose-800 dark:bg-slate-950 dark:text-slate-100"
           role="alert"
         >
           <p>{t('common.featureFailedLoad')}</p>
@@ -86,7 +91,7 @@ export const AIResumeInterviewProvider = ({
         <LazyChunkBoundary
           renderError={(reload) => (
             <div
-              className="fixed bottom-4 right-4 z-[100] max-w-sm rounded-xl border border-rose-300 bg-white p-4 text-sm text-slate-900 shadow-xl dark:border-rose-800 dark:bg-slate-950 dark:text-slate-100"
+              className="fixed right-4 bottom-4 z-[100] max-w-sm rounded-xl border border-rose-300 bg-white p-4 text-sm text-slate-900 shadow-xl dark:border-rose-800 dark:bg-slate-950 dark:text-slate-100"
               role="alert"
             >
               <p>{t('common.featureFailedLoad')}</p>
@@ -109,6 +114,7 @@ export const AIResumeInterviewProvider = ({
               openerRef={openerRef}
               onPause={pause}
               onOpenProviderSettings={openSettings}
+              variant={variant}
             />
           </Suspense>
         </LazyChunkBoundary>

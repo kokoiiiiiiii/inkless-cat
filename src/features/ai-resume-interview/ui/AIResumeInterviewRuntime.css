@@ -1,0 +1,418 @@
+/*
+ * PC Studio V3 shell styling for AIResumeInterviewRuntime (variant="pc-studio").
+ * Portals render into document.body outside `.pc-studio`, so `--pc-*` light and
+ * `.dark` tokens are declared directly on `.pc-interview-backdrop`.
+ */
+.pc-interview-backdrop[data-studio-variant='pc-studio'] {
+  --pc-ink: #172641;
+  --pc-muted: #667791;
+  --pc-line: #dce5f3;
+  --pc-field-line: #dce6f5;
+  --pc-surface-solid: #fff;
+  --pc-surface-soft: #f8fafe;
+  --pc-blue: #315cff;
+  --pc-blue-hover: #244ce8;
+  --pc-blue-soft: #eaf0ff;
+  --pc-violet: #7466d9;
+  --pc-violet-soft: #f1eeff;
+  --pc-violet-line: #e1dbff;
+  --pc-green: #0d8a68;
+  --pc-red: #c84f66;
+  --pc-focus-ring: rgba(49, 92, 255, 0.14);
+  --pc-shadow: 0 24px 70px rgba(24, 42, 73, 0.25);
+
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.38);
+  backdrop-filter: blur(8px);
+  font-family:
+    'Noto Sans SC',
+    'PingFang SC',
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.dark .pc-interview-backdrop[data-studio-variant='pc-studio'] {
+  --pc-ink: #edf3fc;
+  --pc-muted: #a5b5cb;
+  --pc-line: #334761;
+  --pc-field-line: #465c7a;
+  --pc-surface-solid: #17253a;
+  --pc-surface-soft: #1d2d45;
+  --pc-blue: #5b7cff;
+  --pc-blue-hover: #7391ff;
+  --pc-blue-soft: rgba(91, 124, 255, 0.16);
+  --pc-violet: #a99dff;
+  --pc-violet-soft: rgba(116, 102, 217, 0.22);
+  --pc-violet-line: #4a4385;
+  --pc-green: #34c493;
+  --pc-red: #f08699;
+  --pc-focus-ring: rgba(91, 124, 255, 0.28);
+  --pc-shadow: 0 24px 70px rgba(0, 0, 0, 0.52);
+
+  background: rgba(2, 6, 23, 0.62);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='surface'] {
+  border: 1px solid var(--pc-line);
+  border-radius: 18px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+  box-shadow: var(--pc-shadow);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='header'] {
+  align-items: center;
+  border-color: var(--pc-line);
+  background: var(--pc-surface-solid);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='header-copy'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='badge'] {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid var(--pc-violet-line);
+  border-radius: 12px;
+  background: var(--pc-violet-soft);
+  color: var(--pc-violet);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='eyebrow'] {
+  display: block;
+  color: var(--pc-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='title'] {
+  color: var(--pc-ink);
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='subtitle'] {
+  margin-top: 2px;
+  color: var(--pc-muted);
+  font-size: 11px;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='settings-btn'] {
+  min-height: 32px;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid var(--pc-line);
+  border-radius: 10px;
+  background: var(--pc-surface-soft);
+  color: var(--pc-ink);
+  font-size: 11px;
+  font-weight: 620;
+  text-decoration: none;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='settings-btn']:hover {
+  border-color: #b8c9e7;
+  background: var(--pc-blue-soft);
+  color: var(--pc-blue);
+}
+
+.dark
+  .pc-interview-backdrop[data-studio-variant='pc-studio']
+  [data-pc-interview='settings-btn']:hover {
+  border-color: #5b7cff;
+  background: var(--pc-blue-soft);
+  color: #b5c9ff;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='close-btn'] {
+  display: inline-grid;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--pc-line);
+  border-radius: 10px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-muted);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='close-btn']:hover {
+  border-color: #c7bcff;
+  color: var(--pc-violet);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] main {
+  border-color: var(--pc-line);
+  background: var(--pc-surface-solid);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='summary-pane'] {
+  background: var(--pc-surface-soft);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  [data-pc-interview='summary-pane']
+  .overflow-y-auto {
+  padding-bottom: 20px;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='phase-list'] {
+  padding: 10px 12px;
+  border: 1px solid var(--pc-line);
+  border-radius: 12px;
+  background: var(--pc-surface-solid);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='phase-dot-active'] {
+  background: var(--pc-blue);
+  box-shadow: 0 0 0 3px var(--pc-focus-ring);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='phase-dot-completed'] {
+  background: var(--pc-green);
+  box-shadow: 0 0 0 3px rgba(13, 138, 104, 0.14);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='summary-card'],
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='summary-empty'],
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='start-info'] {
+  border-color: var(--pc-line);
+  border-radius: 12px;
+  background: var(--pc-surface-solid);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='start-privacy'],
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='question-card'] {
+  border-color: var(--pc-violet-line);
+  border-radius: 14px;
+  background: linear-gradient(150deg, #f5f3ff 0%, #eef4ff 100%);
+}
+
+.dark .pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='start-privacy'],
+.dark .pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='question-card'] {
+  border-color: var(--pc-violet-line);
+  background: linear-gradient(150deg, rgba(116, 102, 217, 0.18), rgba(49, 92, 255, 0.13));
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='textarea'],
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  [data-pc-interview='summary-pane']
+  input:not([type='checkbox']):not([type='radio']),
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='summary-pane'] textarea,
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='summary-pane'] select {
+  border-color: var(--pc-field-line);
+  border-radius: 12px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='textarea']:focus,
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  [data-pc-interview='summary-pane']
+  input:not([type='checkbox']):not([type='radio']):focus,
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  [data-pc-interview='summary-pane']
+  textarea:focus,
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  [data-pc-interview='summary-pane']
+  select:focus {
+  border-color: var(--pc-blue);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--pc-focus-ring);
+}
+
+/* Nested FactVerificationPanel & ResumeGenerationPanel studio polish */
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  section[aria-labelledby='resume-fact-verification-heading'],
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-testid='resume-generation-panel'] {
+  border-color: var(--pc-line);
+  border-radius: 13px;
+  background: var(--pc-surface-solid);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  section[aria-labelledby='resume-fact-verification-heading']
+  article,
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  [data-testid='resume-generation-panel']
+  article,
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  [data-testid='resume-generation-panel']
+  fieldset {
+  border-color: var(--pc-line);
+  border-radius: 12px;
+  background: var(--pc-surface-soft);
+}
+
+/* Studio button geometry inside interview & confirmation dialogs */
+.pc-interview-backdrop[data-studio-variant='pc-studio'] button.bg-brand-600,
+.pc-interview-backdrop[data-studio-variant='pc-studio'] button.bg-brand-700 {
+  min-height: 38px;
+  border: 1px solid var(--pc-blue);
+  border-radius: 11px;
+  background: var(--pc-blue);
+  color: #fff;
+  font-weight: 650;
+  box-shadow: 0 5px 12px rgba(49, 92, 255, 0.18);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] button.bg-brand-600:hover:not(:disabled),
+.pc-interview-backdrop[data-studio-variant='pc-studio'] button.bg-brand-700:hover:not(:disabled) {
+  border-color: var(--pc-blue-hover);
+  background: var(--pc-blue-hover);
+}
+
+.dark .pc-interview-backdrop[data-studio-variant='pc-studio'] button.bg-brand-600,
+.dark .pc-interview-backdrop[data-studio-variant='pc-studio'] button.bg-brand-700 {
+  border-color: var(--pc-blue);
+  background: var(--pc-blue);
+  color: #fff;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] button.rounded-full.border {
+  min-height: 38px;
+  border-color: var(--pc-line);
+  border-radius: 11px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  button.rounded-full.border:hover:not(:disabled) {
+  border-color: #b8c9e7;
+  background: var(--pc-surface-soft);
+}
+
+.dark
+  .pc-interview-backdrop[data-studio-variant='pc-studio']
+  button.rounded-full.border:hover:not(:disabled) {
+  border-color: #5371a8;
+  background: var(--pc-surface-soft);
+  color: #edf3fc;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  section[aria-labelledby='resume-fact-verification-heading']
+  button.bg-brand-700 {
+  min-height: 36px;
+  padding: 6px 13px;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  section[aria-labelledby='resume-fact-verification-heading']
+  button.rounded-lg.border {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-color: var(--pc-line);
+  border-radius: 10px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+  font-weight: 600;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio']
+  section[aria-labelledby='resume-fact-verification-heading']
+  button.rounded-lg.border:hover:not(:disabled) {
+  border-color: #b8c9e7;
+  background: var(--pc-blue-soft);
+  color: var(--pc-blue);
+}
+
+.dark
+  .pc-interview-backdrop[data-studio-variant='pc-studio']
+  section[aria-labelledby='resume-fact-verification-heading']
+  button.rounded-lg.border:hover:not(:disabled) {
+  border-color: #5b7cff;
+  background: var(--pc-blue-soft);
+  color: #b5c9ff;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] main button.underline {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  padding: 0 13px;
+  border: 1px solid var(--pc-violet-line);
+  border-radius: 10px;
+  background: var(--pc-violet-soft);
+  color: var(--pc-violet);
+  font-size: 12px;
+  font-weight: 620;
+  text-decoration: none;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] main button.underline:hover {
+  border-color: #c5bbff;
+  background: #e8e2ff;
+  color: #4b3db3;
+}
+
+.dark .pc-interview-backdrop[data-studio-variant='pc-studio'] main button.underline {
+  border-color: rgba(145, 130, 246, 0.38);
+  background: rgba(116, 102, 217, 0.22);
+  color: #d6ceff;
+}
+
+.dark .pc-interview-backdrop[data-studio-variant='pc-studio'] main button.underline:hover {
+  border-color: rgba(164, 152, 255, 0.54);
+  background: rgba(116, 102, 217, 0.34);
+  color: #f0ecff;
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='footer'] {
+  border-color: var(--pc-line);
+  background: var(--pc-surface-solid);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='confirm-backdrop'] {
+  background: rgba(15, 23, 42, 0.44);
+  backdrop-filter: blur(8px);
+}
+
+.dark
+  .pc-interview-backdrop[data-studio-variant='pc-studio']
+  [data-pc-interview='confirm-backdrop'] {
+  background: rgba(2, 6, 23, 0.68);
+}
+
+.pc-interview-backdrop[data-studio-variant='pc-studio'] [data-pc-interview='confirm-dialog'] {
+  border-color: var(--pc-line);
+  border-radius: 18px;
+  background: var(--pc-surface-solid);
+  color: var(--pc-ink);
+  box-shadow: var(--pc-shadow);
+}
+
+@media (max-width: 639px) {
+  .pc-interview-backdrop[data-studio-variant='pc-studio'] {
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-interview-backdrop[data-studio-variant='pc-studio'] * {
+    transition-duration: 0.01ms !important;
+  }
+}

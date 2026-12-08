@@ -20,6 +20,10 @@ export const resume = {
     issuer: '颁发机构',
     year: '年份',
     level: '水平',
+    text: '自由文本',
+    value: '内容',
+    mode: '内容类型',
+    photo: '头像',
   },
   placeholders: {
     socials: {

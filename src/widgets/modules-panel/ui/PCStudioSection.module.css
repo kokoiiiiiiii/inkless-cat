@@ -1,0 +1,662 @@
+.root {
+  display: grid;
+  gap: 14px;
+  padding-inline: 2px;
+}
+
+.sectionHeader {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionTitleRow {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+section.root > header.sectionHeader .sectionTitle {
+  margin: 0;
+  color: var(--pc-ink, #172641);
+  font-size: 21px;
+  font-weight: 720;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.countBadge {
+  display: inline-flex;
+  min-width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border: 1px solid var(--pc-line, #dee7f3);
+  border-radius: 999px;
+  background: var(--pc-surface-soft, #f8fafe);
+  color: var(--pc-muted, #667791);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+section.root > header.sectionHeader button.addButton {
+  display: inline-flex;
+  min-height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 13px;
+  border: 1px solid #c8d5ff;
+  border-radius: 10px;
+  background: #eaf0ff;
+  color: #315cff;
+  font-size: 12px;
+  font-weight: 670;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+section.root > header.sectionHeader button.addButton:hover {
+  border-color: #afc2ff;
+  background: #dfe8ff;
+  color: #244ce8;
+}
+
+section.root > header.sectionHeader button.dangerOutlineButton {
+  display: inline-flex;
+  min-height: 32px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid #f0cfd6;
+  border-radius: 10px;
+  background: #fff5f7;
+  color: #b1394e;
+  font-size: 12px;
+  font-weight: 640;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+section.root > header.sectionHeader button.dangerOutlineButton:hover {
+  border-color: #e4aeb9;
+  background: #ffe8ed;
+  color: #982b3f;
+}
+
+.emptyState {
+  margin: 0;
+  padding: 20px 16px;
+  border: 1px dashed #d5dfed;
+  border-radius: 13px;
+  background: #f8fafe;
+  color: var(--pc-muted, #667791);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.itemList {
+  display: grid;
+  gap: 13px;
+}
+
+.itemCard {
+  display: grid;
+  min-width: 0;
+  gap: 13px;
+  padding: 14px;
+  border: 1px solid #dce5f2;
+  border-radius: 13px;
+  background: #f8fafe;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.itemCard:focus-within {
+  border-color: #c2d3ee;
+  box-shadow: 0 6px 18px rgba(49, 92, 255, 0.06);
+}
+
+.itemHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e4ecf7;
+}
+
+.itemHeaderLeft {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.indexPill {
+  display: inline-flex;
+  height: 22px;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--pc-blue-soft, #eaf0ff);
+  color: var(--pc-blue, #315cff);
+  font-size: 11px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+
+.itemSummary {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--pc-ink, #172641);
+  font-size: 13px;
+  font-weight: 690;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skillCountPill {
+  display: inline-flex;
+  height: 22px;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid #dcebe5;
+  border-radius: 999px;
+  background: #f2faf6;
+  color: #246d53;
+  font-size: 11px;
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.deleteButton {
+  display: inline-flex;
+  min-height: 28px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgba(200, 79, 102, 0.08);
+  color: #b1394e;
+  font-size: 11px;
+  font-weight: 640;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.deleteButton:hover {
+  border-color: rgba(200, 79, 102, 0.25);
+  background: rgba(200, 79, 102, 0.14);
+  color: #982b3f;
+}
+
+.itemFields {
+  display: grid;
+  min-width: 0;
+  gap: 11px;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px 14px;
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px 12px;
+}
+
+.field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 5px;
+}
+
+.fieldLabel {
+  color: #65758f;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+section.root .field input.input:not([type='checkbox']):not([type='radio']):not([type='range']),
+section.root .field select.select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid #dce6f5;
+  border-radius: 12px;
+  background: var(--pc-surface-solid, #fff);
+  color: var(--pc-ink, #172641);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(54, 80, 121, 0.025);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    background 120ms ease;
+}
+
+section.root
+  .field
+  input.input:not([type='checkbox']):not([type='radio']):not([type='range']):hover,
+section.root .field select.select:hover {
+  border-color: #b7c8e6;
+}
+
+section.root
+  .field
+  input.input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+section.root .field select.select:focus {
+  border-color: #7291ff;
+  background: var(--pc-surface-solid, #fff);
+  box-shadow: 0 0 0 3px rgba(49, 92, 255, 0.11);
+  outline: none;
+}
+
+.richCard {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 13px 14px 10px;
+  border: 1px solid #d9e4f7;
+  border-radius: 12px;
+  background: #fbfcff;
+}
+
+.richCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.richCardTitle {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.richCardTitle label {
+  color: var(--pc-ink, #172641);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.richCardTitle p {
+  margin: 0;
+  color: var(--pc-muted, #667791);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.richCardActions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.richCardCount {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid #e1e9f6;
+  border-radius: 999px;
+  background: #fff;
+  color: #677894;
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.richCardHeader button {
+  display: inline-flex;
+  min-height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 11px;
+  border: 1px solid #d9d2ff;
+  border-radius: 9px;
+  background: var(--pc-violet-soft, #f1eeff);
+  color: #5749bd;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.richCardHeader button:hover {
+  border-color: #c5bbff;
+  background: #e7e1ff;
+  color: #4638af;
+}
+
+section.root .richCard textarea.richTextarea {
+  width: 100%;
+  min-height: 104px;
+  padding: 10px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: #30415d;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+  overflow: auto;
+}
+
+section.root .richCard textarea.richTextarea:hover,
+section.root .richCard textarea.richTextarea:focus {
+  border-color: #b8c9ef;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(49, 92, 255, 0.1);
+  outline: none;
+}
+
+.richCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #73819a;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.skillChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 8px 0 2px;
+  border-top: 1px solid #e7eef8;
+  list-style: none;
+}
+
+.skillChip {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  padding: 0 9px;
+  border: 1px solid #d6e2f8;
+  border-radius: 999px;
+  background: var(--pc-blue-soft, #eaf0ff);
+  color: #2b4fd6;
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.subSection {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.subSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.addSubButton {
+  display: inline-flex;
+  min-height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 11px;
+  border: 1px solid #c8d5ff;
+  border-radius: 9px;
+  background: var(--pc-blue-soft, #eaf0ff);
+  color: var(--pc-blue, #315cff);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.addSubButton:hover {
+  border-color: #afc2ff;
+  background: #dfe8ff;
+}
+
+.nestedList {
+  display: grid;
+  gap: 10px;
+}
+
+.nestedCard {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--pc-line, #dee7f3);
+  border-radius: 11px;
+  background: var(--pc-surface-solid, #fff);
+}
+
+.nestedCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+:global(.dark) section.root > header.sectionHeader .sectionTitle {
+  color: var(--pc-ink, #edf3fc);
+}
+
+:global(.dark) .countBadge {
+  border-color: var(--pc-line, #334761);
+  background: var(--pc-surface-soft, #1d2d45);
+  color: var(--pc-muted, #a5b5cb);
+}
+
+:global(.dark) section.root > header.sectionHeader button.addButton,
+:global(.dark) .addSubButton {
+  border-color: rgba(124, 152, 255, 0.36);
+  background: rgba(49, 92, 255, 0.18);
+  color: #a6bbff;
+}
+
+:global(.dark) section.root > header.sectionHeader button.addButton:hover,
+:global(.dark) .addSubButton:hover {
+  border-color: rgba(146, 170, 255, 0.55);
+  background: rgba(49, 92, 255, 0.28);
+  color: #d6e1ff;
+}
+
+:global(.dark) section.root > header.sectionHeader button.dangerOutlineButton,
+:global(.dark) .deleteButton {
+  border-color: rgba(244, 114, 138, 0.28);
+  background: rgba(200, 79, 102, 0.18);
+  color: #f6a3b3;
+}
+
+:global(.dark) section.root > header.sectionHeader button.dangerOutlineButton:hover,
+:global(.dark) .deleteButton:hover {
+  border-color: rgba(244, 114, 138, 0.48);
+  background: rgba(200, 79, 102, 0.28);
+  color: #ffd3dc;
+}
+
+:global(.dark) .emptyState {
+  border-color: var(--pc-line, #334761);
+  background: var(--pc-surface-soft, #1d2d45);
+  color: var(--pc-muted, #a5b5cb);
+}
+
+:global(.dark) .itemCard {
+  border-color: var(--pc-line, #334761);
+  background: var(--pc-surface-solid, #17253a);
+}
+
+:global(.dark) .itemCard:focus-within {
+  border-color: #5371a8;
+  box-shadow: 0 6px 18px rgba(8, 15, 29, 0.35);
+}
+
+:global(.dark) .itemHeader {
+  border-bottom-color: var(--pc-line, #334761);
+}
+
+:global(.dark) .indexPill {
+  background: rgba(49, 92, 255, 0.22);
+  color: #9eb6ff;
+}
+
+:global(.dark) .itemSummary,
+:global(.dark) .richCardTitle label {
+  color: var(--pc-ink, #edf3fc);
+}
+
+:global(.dark) .skillCountPill {
+  border-color: rgba(45, 190, 146, 0.34);
+  background: rgba(13, 138, 104, 0.2);
+  color: #8ce3c5;
+}
+
+:global(.dark) .fieldLabel,
+:global(.dark) .richCardTitle p,
+:global(.dark) .richCardFooter {
+  color: var(--pc-muted, #a5b5cb);
+}
+
+:global(.dark)
+  section.root
+  .field
+  input.input:not([type='checkbox']):not([type='radio']):not([type='range']),
+:global(.dark) section.root .field select.select {
+  border-color: #465c7a;
+  background: #16243a;
+  color: #eef4fd;
+}
+
+:global(.dark)
+  section.root
+  .field
+  input.input:not([type='checkbox']):not([type='radio']):not([type='range']):hover,
+:global(.dark) section.root .field select.select:hover {
+  border-color: #5f799e;
+}
+
+:global(.dark)
+  section.root
+  .field
+  input.input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+:global(.dark) section.root .field select.select:focus {
+  border-color: #7794ff;
+  background: #16243a;
+  box-shadow: 0 0 0 3px rgba(96, 130, 255, 0.22);
+}
+
+:global(.dark) .richCard,
+:global(.dark) .nestedCard {
+  border-color: var(--pc-line, #334761);
+  background: var(--pc-surface-soft, #1d2d45);
+}
+
+:global(.dark) .richCardCount {
+  border-color: var(--pc-line, #334761);
+  background: var(--pc-surface-solid, #17253a);
+  color: var(--pc-muted, #a5b5cb);
+}
+
+:global(.dark) .richCardHeader button {
+  border-color: rgba(145, 130, 246, 0.36);
+  background: rgba(116, 102, 217, 0.22);
+  color: #d6ceff;
+}
+
+:global(.dark) .richCardHeader button:hover {
+  border-color: rgba(164, 152, 255, 0.52);
+  background: rgba(116, 102, 217, 0.34);
+  color: #ede9ff;
+}
+
+:global(.dark) section.root .richCard textarea.richTextarea {
+  border-color: transparent;
+  background: transparent;
+  color: var(--pc-ink, #edf3fc);
+}
+
+:global(.dark) section.root .richCard textarea.richTextarea:hover,
+:global(.dark) section.root .richCard textarea.richTextarea:focus {
+  border-color: #6382f5;
+  background: var(--pc-surface-solid, #17253a);
+  box-shadow: 0 0 0 3px rgba(96, 130, 255, 0.2);
+}
+
+:global(.dark) .skillChips {
+  border-top-color: var(--pc-line, #334761);
+}
+
+:global(.dark) .skillChip {
+  border-color: rgba(124, 152, 255, 0.35);
+  background: rgba(49, 92, 255, 0.2);
+  color: #b7c8ff;
+}
+
+@media (max-width: 699px) {
+  .grid2,
+  .grid3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sectionHeader,
+  .itemHeader,
+  .nestedCardHeader,
+  .subSectionHeader,
+  .richCardHeader,
+  .richCardFooter {
+    flex-wrap: wrap;
+  }
+
+  section.root .field input.input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  section.root .field select.select,
+  section.root .richCard textarea.richTextarea {
+    font-size: 14px;
+  }
+}

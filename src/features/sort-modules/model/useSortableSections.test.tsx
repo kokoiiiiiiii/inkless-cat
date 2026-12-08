@@ -67,7 +67,9 @@ describe('useSortableSections', () => {
     useResumeStore.setState({ resume });
     const { result } = renderHook(() => useSortableSections(), { wrapper });
 
-    act(() => result.current.addCustomSection('One too many'));
+    act(() => {
+      result.current.addCustomSection('One too many');
+    });
 
     expect(useResumeStore.getState().resume.customSections).toHaveLength(MAX_CUSTOM_SECTIONS);
   });
@@ -76,7 +78,9 @@ describe('useSortableSections', () => {
     useResumeStore.setState({ activeSections: [] });
     const { result } = renderHook(() => useSortableSections(), { wrapper });
 
-    act(() => result.current.addCustomSection('Notes'));
+    act(() => {
+      result.current.addCustomSection('Notes');
+    });
 
     const state = useResumeStore.getState();
     const customSection = state.resume.customSections[0];

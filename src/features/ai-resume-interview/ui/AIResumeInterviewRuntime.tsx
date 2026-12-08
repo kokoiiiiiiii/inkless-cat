@@ -1,4 +1,7 @@
+import './AIResumeInterviewRuntime.css';
+
 import { useI18n } from '@shared/i18n';
+import { StudioIcon } from '@shared/ui/icons';
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,12 +21,16 @@ import { useResumeFacts } from '../model/useResumeFacts';
 import FactVerificationPanel from './FactVerificationPanel';
 import ResumeGenerationPanel from './ResumeGenerationPanel';
 
+export type AIResumeInterviewRuntimeVariant = 'standard' | 'pc-studio';
+
 type AIResumeInterviewRuntimeProps = {
   open: boolean;
   provider: AIInterviewProviderClient;
   openerRef: RefObject<HTMLButtonElement | null>;
   onPause: () => void;
   onOpenProviderSettings: () => void;
+  /** `pc-studio` applies the PC Studio V3 shell surface; `standard` keeps legacy styles. */
+  variant?: AIResumeInterviewRuntimeVariant;
 };
 
 const closeButtonClass =
@@ -51,8 +58,11 @@ const AIResumeInterviewRuntime = ({
   openerRef,
   onPause,
   onOpenProviderSettings,
+  variant = 'standard',
 }: AIResumeInterviewRuntimeProps) => {
   const { t, locale } = useI18n();
+  const isStudio = variant === 'pc-studio';
+  const studioPart = (part: string) => (isStudio ? part : undefined);
   const controller = useAIResumeInterview(provider);
   const { session, progress } = controller;
   const factsController = useResumeFacts(session, provider, locale);
@@ -320,6 +330,7 @@ const AIResumeInterviewRuntime = ({
       {progress && (
         <ol
           className="mt-4 space-y-2"
+          data-pc-interview={studioPart('phase-list')}
           aria-label={t('aiInterview.progress', {
             current: progress.currentIndex + 1,
             total: progress.totalCount,
@@ -329,6 +340,7 @@ const AIResumeInterviewRuntime = ({
             <li key={phase.phase} className="flex min-w-0 items-center gap-2 text-xs">
               <span
                 aria-hidden="true"
+                data-pc-interview={studioPart(`phase-dot-${phase.status}`)}
                 className={`h-2 w-2 shrink-0 rounded-full ${phase.status === 'completed' ? 'bg-emerald-500' : phase.status === 'skipped' ? 'bg-slate-400' : phase.status === 'active' ? 'bg-brand-500' : 'bg-slate-200 dark:bg-slate-700'}`}
               />
               <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">
@@ -349,7 +361,10 @@ const AIResumeInterviewRuntime = ({
       )}
       <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
         {allTurns.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-sm leading-6 text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <p
+            className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-sm leading-6 text-slate-500 dark:border-slate-700 dark:text-slate-400"
+            data-pc-interview={studioPart('summary-empty')}
+          >
             {t('aiInterview.summaryEmpty')}
           </p>
         ) : (
@@ -357,11 +372,12 @@ const AIResumeInterviewRuntime = ({
             <article
               key={question.id}
               className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-700 dark:bg-slate-950/60"
+              data-pc-interview={studioPart('summary-card')}
             >
-              <p className="break-words text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <p className="text-xs font-semibold break-words text-slate-600 dark:text-slate-300">
                 {t(phaseKeys[question.phase])}
               </p>
-              <p className="mt-1 break-words text-sm leading-5 text-slate-800 dark:text-slate-100">
+              <p className="mt-1 text-sm leading-5 break-words text-slate-800 dark:text-slate-100">
                 {answer?.skipped
                   ? t('aiInterview.answerSkipped')
                   : answer?.text || t('aiInterview.emptyAnswer')}
@@ -369,7 +385,7 @@ const AIResumeInterviewRuntime = ({
               {answer && !answer.skipped && session?.status !== 'cancelled' && (
                 <button
                   type="button"
-                  className="mt-2 min-h-9 rounded-lg px-2 text-xs font-medium text-brand-800 underline decoration-brand-300 underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-brand-200"
+                  className="mt-2 min-h-9 rounded-lg px-2 text-xs font-medium text-brand-800 underline decoration-brand-300 underline-offset-2 focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-hidden dark:text-brand-200"
                   onClick={(event) => requestEditAnswer(question.id, event.currentTarget)}
                 >
                   {t('aiInterview.editAnswer')}
@@ -381,7 +397,7 @@ const AIResumeInterviewRuntime = ({
         {session?.skippedPhases.map((phase) => (
           <p
             key={`skipped-${phase}`}
-            className="break-words rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-300"
+            className="rounded-lg bg-slate-100 px-3 py-2 text-xs break-words text-slate-500 dark:bg-slate-800 dark:text-slate-300"
           >
             {t('aiInterview.phaseSkipped', { phase: t(phaseKeys[phase]) })}
           </p>
@@ -415,18 +431,25 @@ const AIResumeInterviewRuntime = ({
       <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
         {t('aiInterview.startDescription')}
       </p>
-      <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-200">
+      <div
+        className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-200"
+        data-pc-interview={studioPart('start-info')}
+      >
         <strong className="font-semibold">{t('aiInterview.sessionOnlyTitle')}</strong>
         <p className="mt-1">{t('aiInterview.sessionOnlyNotice')}</p>
       </div>
       {provider.isConfigured ? (
-        <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50/70 px-4 py-3 text-sm leading-6 text-slate-700 dark:border-brand-900 dark:text-slate-200">
+        <div
+          className="mt-4 rounded-xl border border-brand-200 bg-brand-50/70 px-4 py-3 text-sm leading-6 text-slate-700 dark:border-brand-900 dark:text-slate-200"
+          data-pc-interview={studioPart('start-privacy')}
+        >
           <strong className="font-semibold">{t('aiInterview.privacyTitle')}</strong>
           <p className="mt-1">{t('aiInterview.privacyNotice')}</p>
         </div>
       ) : (
         <div
           className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+          data-pc-interview={studioPart('start-warn')}
           role="status"
         >
           <strong className="font-semibold">{t('aiInterview.providerNotConfigured')}</strong>
@@ -480,7 +503,7 @@ const AIResumeInterviewRuntime = ({
       <div className="flex min-h-full flex-col">
         <div className="mb-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-300">
+            <p className="text-xs font-semibold tracking-wide text-brand-700 uppercase dark:text-brand-300">
               {t(phaseKeys[question.phase])}
             </p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -494,18 +517,21 @@ const AIResumeInterviewRuntime = ({
             })}
           </p>
         </div>
-        <div className="rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-4 dark:border-brand-900 sm:px-5 sm:py-5">
+        <div
+          className="rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-4 sm:px-5 sm:py-5 dark:border-brand-900"
+          data-pc-interview={studioPart('question-card')}
+        >
           <h3
             ref={currentQuestionRef}
             tabIndex={-1}
-            className="whitespace-pre-wrap break-words text-base leading-7 text-slate-900 outline-hidden dark:text-slate-100 sm:text-lg"
+            className="text-base leading-7 break-words whitespace-pre-wrap text-slate-900 outline-hidden sm:text-lg dark:text-slate-100"
           >
             {localizeInterviewQuestion(question, t).content}
           </h3>
         </div>
         {isAnswered && currentAnswer && (
           <div className="mt-4 self-end rounded-2xl rounded-br-md bg-slate-100 px-4 py-3 text-sm leading-6 text-slate-800 dark:bg-slate-800 dark:text-slate-100">
-            <p className="whitespace-pre-wrap break-words">
+            <p className="break-words whitespace-pre-wrap">
               {currentAnswer.skipped ? t('aiInterview.answerSkipped') : currentAnswer.text}
             </p>
           </div>
@@ -523,7 +549,7 @@ const AIResumeInterviewRuntime = ({
             </h4>
             <p
               aria-hidden="true"
-              className="mt-2 min-h-6 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700 dark:text-slate-200"
+              className="mt-2 min-h-6 text-sm leading-6 break-words whitespace-pre-wrap text-slate-700 dark:text-slate-200"
             >
               {session?.previewQuestion || t('aiInterview.waiting')}
             </p>
@@ -580,7 +606,7 @@ const AIResumeInterviewRuntime = ({
         <div className="mt-auto pt-5">
           {controller.canUndoEdit && (
             <div
-              className="mb-4 flex flex-col gap-3 rounded-xl border border-brand-200 bg-brand-50/70 p-3 text-sm leading-6 text-slate-700 dark:border-brand-900 dark:text-slate-200 sm:flex-row sm:items-center sm:justify-between"
+              className="mb-4 flex flex-col gap-3 rounded-xl border border-brand-200 bg-brand-50/70 p-3 text-sm leading-6 text-slate-700 sm:flex-row sm:items-center sm:justify-between dark:border-brand-900 dark:text-slate-200"
               role="status"
             >
               <p>{t('aiInterview.restoreInterviewNotice')}</p>
@@ -605,6 +631,7 @@ const AIResumeInterviewRuntime = ({
                 ref={answerInputRef}
                 id={`${titleId}-answer`}
                 className={`${fieldClass} mt-2`}
+                data-pc-interview={studioPart('textarea')}
                 rows={4}
                 value={controller.answerDraft}
                 placeholder={t('aiInterview.answerPlaceholder')}
@@ -772,13 +799,18 @@ const AIResumeInterviewRuntime = ({
   return createPortal(
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-[75] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/55 px-2 py-2 dark:bg-black/75 sm:px-5 sm:py-4"
+      // eslint-disable-next-line tailwindcss/no-custom-classname -- Scoped PC Studio portal backdrop classes defined in AIResumeInterviewRuntime.css.
+      className={`fixed inset-0 z-[75] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/55 px-2 py-2 sm:px-5 dark:bg-black/75 sm:py-4${isStudio ? ` ${'pc-interview-backdrop'} ${'pc-studio-interview-backdrop'}` : ''}`}
+      data-studio-variant={isStudio ? 'pc-studio' : undefined}
+      data-testid={isStudio ? 'pc-interview-backdrop' : undefined}
       style={open ? undefined : { display: 'none' }}
       aria-hidden={!open || undefined}
       inert={!open}
     >
       <div
-        className="my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:max-h-[calc(100dvh-2rem)]"
+        className="my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-2xl sm:max-h-[calc(100dvh-2rem)] dark:border-slate-700 dark:bg-slate-900"
+        data-studio-variant={isStudio ? 'pc-studio' : undefined}
+        data-pc-interview={studioPart('surface')}
         role="dialog"
         aria-modal="true"
         aria-hidden={activeConfirmation ? true : undefined}
@@ -786,25 +818,41 @@ const AIResumeInterviewRuntime = ({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
       >
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-4 py-3.5 dark:border-slate-700 sm:px-6 sm:py-4">
-          <div className="min-w-0">
-            <h2
-              id={titleId}
-              className="text-lg font-semibold text-slate-900 dark:text-white sm:text-xl"
-            >
-              {t('aiInterview.title')}
-            </h2>
-            <p
-              id={descriptionId}
-              className="mt-1 text-sm leading-5 text-slate-600 dark:text-slate-300"
-            >
-              {t('aiInterview.subtitle')}
-            </p>
+        <header
+          className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-4 py-3.5 sm:px-6 sm:py-4 dark:border-slate-700"
+          data-pc-interview={studioPart('header')}
+        >
+          <div className="min-w-0" data-pc-interview={studioPart('header-copy')}>
+            {isStudio && (
+              <span data-pc-interview="badge" aria-hidden="true">
+                <StudioIcon name="sparkles" size={18} />
+              </span>
+            )}
+            <div className="min-w-0">
+              {isStudio && (
+                <span data-pc-interview="eyebrow">{t('editor.pcStudio.interviewEyebrow')}</span>
+              )}
+              <h2
+                id={titleId}
+                className="text-lg font-semibold text-slate-900 sm:text-xl dark:text-white"
+                data-pc-interview={studioPart('title')}
+              >
+                {t('aiInterview.title')}
+              </h2>
+              <p
+                id={descriptionId}
+                className="mt-1 text-sm leading-5 text-slate-600 dark:text-slate-300"
+                data-pc-interview={studioPart('subtitle')}
+              >
+                {t('aiInterview.subtitle')}
+              </p>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              className="hidden min-h-10 rounded-full px-3 text-xs font-medium text-slate-600 underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-slate-300 sm:inline-flex"
+              className="hidden min-h-10 rounded-full px-3 text-xs font-medium text-slate-600 underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-hidden sm:inline-flex dark:text-slate-300"
+              data-pc-interview={studioPart('settings-btn')}
               onClick={openProviderSettings}
             >
               {t('aiInterview.configureProvider')}
@@ -813,20 +861,21 @@ const AIResumeInterviewRuntime = ({
               ref={closeButtonRef}
               type="button"
               className={closeButtonClass}
+              data-pc-interview={studioPart('close-btn')}
               onClick={closeAndPause}
               aria-label={t('aiInterview.close')}
             >
-              <span aria-hidden="true">×</span>
+              {isStudio ? <StudioIcon name="close" size={15} /> : <span aria-hidden="true">×</span>}
             </button>
           </div>
         </header>
         <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {stateAnnouncement}
         </p>
-        <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-950/50 lg:hidden">
+        <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-slate-200 bg-slate-50 p-1 lg:hidden dark:border-slate-700 dark:bg-slate-950/50">
           <button
             type="button"
-            className={`min-h-10 rounded-lg px-3 text-sm font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 ${mobileTab === 'interview' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}
+            className={`min-h-10 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-hidden ${mobileTab === 'interview' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}
             aria-pressed={mobileTab === 'interview'}
             onClick={() => setMobileTab('interview')}
           >
@@ -834,7 +883,7 @@ const AIResumeInterviewRuntime = ({
           </button>
           <button
             type="button"
-            className={`min-h-10 rounded-lg px-3 text-sm font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 ${mobileTab === 'summary' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}
+            className={`min-h-10 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-hidden ${mobileTab === 'summary' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}
             aria-pressed={mobileTab === 'summary'}
             onClick={() => setMobileTab('summary')}
           >
@@ -850,11 +899,15 @@ const AIResumeInterviewRuntime = ({
           </main>
           <aside
             className={`${mobileTab === 'interview' ? 'hidden' : 'flex'} min-h-0 flex-col overflow-hidden px-4 py-4 lg:flex lg:px-5 lg:py-5`}
+            data-pc-interview={studioPart('summary-pane')}
           >
             {renderSummary()}
           </aside>
         </div>
-        <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-200 bg-white px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-slate-700 dark:bg-slate-900 sm:px-5">
+        <footer
+          className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-200 bg-white px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 dark:border-slate-700 dark:bg-slate-900"
+          data-pc-interview={studioPart('footer')}
+        >
           {session && session.status !== 'completed' && session.status !== 'cancelled' && (
             <>
               {currentQuestion && currentQuestion.phase !== 'review' && (
@@ -894,7 +947,7 @@ const AIResumeInterviewRuntime = ({
               <button
                 ref={cancelTriggerRef}
                 type="button"
-                className="ml-auto min-h-11 rounded-full px-4 text-sm font-medium text-rose-700 underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-400 dark:text-rose-300"
+                className="ml-auto min-h-11 rounded-full px-4 text-sm font-medium text-rose-700 underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-hidden dark:text-rose-300"
                 onClick={(event) => {
                   confirmationTriggerRef.current = event.currentTarget;
                   confirmationReturnTargetRef.current = 'trigger';
@@ -909,7 +962,7 @@ const AIResumeInterviewRuntime = ({
             <button
               ref={closeOnlyButtonRef}
               type="button"
-              className="ml-auto min-h-11 rounded-full px-4 text-sm font-medium text-slate-600 underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-slate-300"
+              className="ml-auto min-h-11 rounded-full px-4 text-sm font-medium text-slate-600 underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-hidden dark:text-slate-300"
               onClick={closeAndPause}
             >
               {t('aiInterview.closeOnly')}
@@ -920,11 +973,14 @@ const AIResumeInterviewRuntime = ({
       {activeConfirmation && (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 px-4 py-6"
+          data-pc-interview={studioPart('confirm-backdrop')}
           role="presentation"
         >
           <section
             ref={confirmationDialogRef}
             className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            data-pc-interview={studioPart('confirm-dialog')}
+            data-studio-variant={isStudio ? 'pc-studio' : undefined}
             role="alertdialog"
             aria-modal="true"
             aria-labelledby={`${titleId}-confirmation-heading`}

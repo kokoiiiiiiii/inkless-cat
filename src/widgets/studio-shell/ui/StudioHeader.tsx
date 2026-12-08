@@ -1,6 +1,5 @@
+import { BrandLogo } from '@shared/ui/brand';
 import { GlassSurface, StudioButton, StudioIcon, StudioIconButton } from '@shared/ui/studio';
-
-import inklessCatMark from '@/assets/inkless-cat-256.webp';
 
 import type { StudioTheme } from '../model/types';
 
@@ -13,7 +12,7 @@ type StudioHeaderProps = {
 export const StudioHeader = ({ onShowDemoInfo, onToggleTheme, theme }: StudioHeaderProps) => (
   <GlassSurface as="header" className="studio-app-header">
     <a aria-label="Inkless Cat Studio 首页" className="studio-brand" href="#studio-content">
-      <img alt="" className="studio-brand__mark" height="40" src={inklessCatMark} width="40" />
+      <BrandLogo size={40} className="studio-brand__mark" />
       <span className="studio-brand__copy">
         <strong>Inkless Cat</strong>
         <span>STUDIO · 设计演示</span>

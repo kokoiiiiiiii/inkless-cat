@@ -767,6 +767,25 @@ describe('resume generation mapping', () => {
     expect(resumeSchema.safeParse(result.resume).success).toBe(true);
   });
 
+  it('maps a single confirmed targetRole fact into personal.title while keeping fullName empty', () => {
+    const facts = [
+      fact('target-role-only', {
+        kind: 'targetRole',
+        sourceQuestionId: 'q-source',
+        sourceAnswerId: 'a-source',
+        value: '审计测试岗位',
+      }),
+    ];
+
+    const result = buildResumeDraftFromFacts(session, facts, 'zh-CN');
+
+    expect(result.validationError).toBeNull();
+    expect(result.resume.personal.fullName).toBe('');
+    expect(result.resume.personal.title).toBe('审计测试岗位');
+    expect(result.missingFields).toContain('name');
+    expect(result.missingFields).not.toContain('title');
+  });
+
   it('changes the draft basis when the session facts or provider changes', () => {
     const baseline = getResumeDraftBasisKey(session, [], provider);
     const changedSession = { ...session, updatedAt: session.updatedAt + 1 };

@@ -9,6 +9,7 @@ import {
 import {
   deriveSectionsFromResume,
   type ResumeCustomSection,
+  type ResumeCustomSectionMode,
   type ResumeData,
 } from '@entities/resume';
 import { useResumeActions, useResumeState } from '@entities/resume';
@@ -20,7 +21,10 @@ import { useCallback, useEffect, useRef } from 'react';
 
 type ToggleHandler = (sectionKey: ActiveSectionKey, enabled: boolean) => void;
 type ReorderHandler = (order: ActiveSectionKey[]) => void;
-type AddCustomSectionHandler = (title?: string) => void;
+type AddCustomSectionHandler = (
+  title?: string,
+  mode?: ResumeCustomSectionMode,
+) => ActiveSectionKey | null;
 
 const ensureSectionInitialized = (resume: ResumeData, sectionKey: StandardSectionKey) => {
   const current = resume[sectionKey];
@@ -106,7 +110,7 @@ export const useSortableSections = () => {
   );
 
   const addCustomSection = useCallback<AddCustomSectionHandler>(
-    (title) => {
+    (title, mode) => {
       if (resume.customSections.length >= MAX_CUSTOM_SECTIONS) {
         showError(
           createAppError(
@@ -114,7 +118,7 @@ export const useSortableSections = () => {
             t('common.errors.limitExceeded', { limit: MAX_CUSTOM_SECTIONS }),
           ),
         );
-        return;
+        return null;
       }
       if ((title?.length ?? 0) > MAX_RESUME_TEXT_LENGTH) {
         showError(
@@ -123,10 +127,10 @@ export const useSortableSections = () => {
             t('common.errors.limitExceeded', { limit: MAX_RESUME_TEXT_LENGTH }),
           ),
         );
-        return;
+        return null;
       }
       const fallback = t('modules.customSection.defaultTitle');
-      const newSection = createCustomSection(title || fallback);
+      const newSection = createCustomSection(title || fallback, mode);
       updateResume((draft) => {
         if (!Array.isArray(draft.customSections)) {
           draft.customSections = [];
@@ -141,6 +145,7 @@ export const useSortableSections = () => {
         },
         { allowEmpty: true },
       );
+      return newKey;
     },
     [resume.customSections.length, showError, t, updateResume, updateActiveSections],
   );

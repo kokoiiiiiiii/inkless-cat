@@ -20,6 +20,10 @@ export const resume = {
     issuer: 'Issuer',
     year: 'Year',
     level: 'Level',
+    text: 'Free Text',
+    value: 'Value',
+    mode: 'Content Type',
+    photo: 'Photo',
   },
   placeholders: {
     socials: {

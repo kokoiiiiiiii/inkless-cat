@@ -45,13 +45,17 @@ export const PersonalHeader = ({
   const { t } = useI18n();
   const { photoSize, photoPosition, shouldShowPhoto } = personalSettings;
   const photoSource = normalizePhotoDataUrl(personal.photo);
+  const fullName = personal.fullName?.trim();
+  const title = personal.title?.trim();
+  const hasName = Boolean(fullName);
+  const hasTitle = Boolean(title);
 
   return (
     <div className={cn('flex flex-col gap-6 pb-6', variant.divider)} style={themeStyles.divider}>
       <div className="flex flex-col gap-6">
         <div
           className={cn(
-            'flex flex-col gap-4 sm:gap-6 sm:items-center sm:justify-between print:items-center print:justify-between',
+            'flex flex-col gap-4 sm:items-center sm:justify-between sm:gap-6 print:items-center print:justify-between',
             shouldShowPhoto
               ? photoPosition === 'left'
                 ? 'sm:flex-row-reverse print:flex-row-reverse'
@@ -61,23 +65,33 @@ export const PersonalHeader = ({
         >
           <div className="space-y-2 sm:flex-1">
             <h1
-              className={cn('text-3xl font-semibold tracking-tight', variant.heading)}
+              className={cn(
+                'text-3xl font-semibold tracking-tight',
+                variant.heading,
+                !hasName && 'italic opacity-45',
+              )}
               style={themeStyles.heading}
+              data-placeholder={hasName ? undefined : 'true'}
             >
-              {personal.fullName || t('preview.nameFallback')}
+              {hasName ? fullName : t('preview.nameFallback')}
             </h1>
             <p
-              className={cn('text-base font-medium', variant.subheading)}
+              className={cn(
+                'text-base font-medium',
+                variant.subheading,
+                !hasTitle && 'italic opacity-45',
+              )}
               style={themeStyles.subheading}
+              data-placeholder={hasTitle ? undefined : 'true'}
             >
-              {personal.title || t('preview.titleFallback')}
+              {hasTitle ? title : t('preview.titleFallback')}
             </p>
           </div>
           {shouldShowPhoto && photoSource && (
             <img
               src={photoSource}
               alt={t('preview.candidatePhoto')}
-              className="shrink-0 rounded-3xl object-cover shadow-lg shadow-slate-300/30 ring-4 ring-slate-200/50 dark:ring-slate-700/40"
+              className="shrink-0 rounded-3xl object-cover shadow-lg ring-4 shadow-slate-300/30 ring-slate-200/50 dark:ring-slate-700/40"
               style={{
                 width: `${photoSize}px`,
                 height: `${photoSize}px`,
