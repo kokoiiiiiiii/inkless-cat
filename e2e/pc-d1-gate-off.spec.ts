@@ -4,8 +4,8 @@ test('PC Studio route remains the standard editor when the experimental flag is 
   page,
 }) => {
   test.skip(
-    process.env.VITE_ENABLE_PC_STUDIO === 'true',
-    'Run this gate check without the PC Studio flag.',
+    process.env.VITE_ENABLE_PC_STUDIO !== 'false',
+    'Run this gate check with VITE_ENABLE_PC_STUDIO=false.',
   );
   await page.goto('/pc-studio');
   await expect(page.locator('.pc-studio')).toHaveCount(0);

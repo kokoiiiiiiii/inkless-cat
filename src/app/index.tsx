@@ -8,14 +8,15 @@ import { lazy, Suspense } from 'react';
 import { StoreProvider } from './providers/store';
 
 const PCStudioPage =
-  import.meta.env.VITE_ENABLE_PC_STUDIO === 'true'
-    ? lazy(() => import('@pages/editor/pc-studio'))
-    : null;
+  import.meta.env.VITE_ENABLE_PC_STUDIO === 'false'
+    ? null
+    : lazy(() => import('@pages/editor/pc-studio'));
 
 const ActiveEditorPage = () => {
-  const isPCStudioRoute = globalThis.location.pathname.replace(/\/+$/, '') === '/pc-studio';
+  const normalizedPath = globalThis.location.pathname.replace(/\/+$/, '') || '/';
+  const isClassicRoute = normalizedPath === '/classic';
 
-  if (PCStudioPage && isPCStudioRoute) {
+  if (PCStudioPage && !isClassicRoute) {
     return (
       <Suspense fallback={<div className="p-6 text-sm text-slate-500">正在打开 PC 工作台…</div>}>
         <PCStudioPage />
