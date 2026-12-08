@@ -205,7 +205,7 @@ const PCStudioWorkspace = ({
         onExportMarkdown={studio.ioActions.handleExportMarkdown}
         onPrint={studio.ioActions.handlePrint}
         onExit={() => {
-          globalThis.location.assign('/');
+          globalThis.location.assign('/classic');
         }}
       />
 

@@ -222,8 +222,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps firefox
       - run: npm run build
+        env:
+          VITE_ENABLE_PC_STUDIO: 'false'
       - name: Run Firefox acceptance paths
         run: npm run test:e2e -- --config playwright.firefox.config.ts --workers=1 --retries=0
+        env:
+          VITE_ENABLE_PC_STUDIO: 'false'
 
   visual-parity:
     if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'visual-parity') }}
