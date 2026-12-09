@@ -1,4 +1,5 @@
 import type { ResumeData } from '@entities/resume';
+import { stripJsonCodeFence } from '@shared/api/ai';
 import { MAX_RESUME_TEXT_LENGTH } from '@shared/lib/limits';
 import { z } from 'zod';
 
@@ -80,12 +81,15 @@ const commonSentenceStarts = new Set([
   'As',
   'Built',
   'Collaborated',
+  'Compiled',
   'Coordinated',
   'Created',
   'Delivered',
   'Designed',
   'Developed',
   'Drove',
+  'Enabled',
+  'Handled',
   'Helped',
   'I',
   'Implemented',
@@ -93,11 +97,13 @@ const commonSentenceStarts = new Set([
   'Increased',
   'Launched',
   'Led',
+  'Maintained',
   'Managed',
   'My',
   'Owned',
   'Partnered',
   'Reduced',
+  'Scaled',
   'Spearheaded',
   'Supported',
   'The',
@@ -259,7 +265,7 @@ export const buildResumePolishRequest = (
 
 const extractProtectedTokens = (text: string): string[] => {
   const protectedTerms = (text.match(/[A-Za-z0-9.+#/-]+/gu) ?? []).flatMap((rawToken) => {
-    const token = rawToken.replace(/[./-]+$/u, '');
+    const token = rawToken.replaceAll(/^[./-]+|[./-]+$/gu, '');
     if (!token) return [];
     const normalized = token.toLowerCase();
     const isNamedTerm =
@@ -275,12 +281,30 @@ const extractProtectedTokens = (text: string): string[] => {
       ? [token]
       : [];
   });
+  const currencyAmounts =
+    text
+      .match(/[$€£¥￥]\s?\d+(?:[.,]\d+)?/gu)
+      ?.map((token) => token.replaceAll(/\s+/gu, '').toLowerCase()) ?? [];
+  const arabicUnitQuantities =
+    text
+      .match(
+        /\d+(?:[.,]\d+)?\s?(?:%|％|(?:[kKmMbB]\+?|[xX]|ms|s)(?![A-Za-z])|倍|成|万人|万元|万|亿|千|百|人|名|个|项|家|套|次|年|月|周|天|级|小时|分钟|秒|元)/gu,
+      )
+      ?.map((token) => token.replaceAll(/\s+/gu, '').toLowerCase()) ?? [];
+  const currencyAndPercentSymbols = text.match(/[$€£¥￥%％]/gu) ?? [];
   const urls = text.match(/(?:https?:\/\/|www\.)[^\s]+/giu) ?? [];
   const chineseQuantities =
     text.match(
       /(?:百分之[零〇一二两三四五六七八九十百千万亿点]+|[零〇一二两三四五六七八九十百千万亿点]+(?:%|％|成|倍|万人|人|名|个|项|家|套|次|年|月|周|天|级|元|万|亿))/gu,
     ) ?? [];
-  return [...protectedTerms, ...urls, ...chineseQuantities].sort();
+  return [
+    ...protectedTerms,
+    ...currencyAmounts,
+    ...arabicUnitQuantities,
+    ...currencyAndPercentSymbols,
+    ...urls,
+    ...chineseQuantities,
+  ].sort();
 };
 
 const normalizeForFormattingCheck = (text: string): string =>
@@ -295,9 +319,28 @@ const normalizeForRiskCheck = (text: string): string =>
     .toLocaleLowerCase('en-US')
     .replaceAll(/[\s\p{P}\p{S}]/gu, '');
 
+const normalizeForLatinRiskCheck = (text: string): string =>
+  text
+    .normalize('NFKC')
+    .toLocaleLowerCase('en-US')
+    .replaceAll(/[\p{P}\p{S}]+/gu, ' ')
+    .replaceAll(/\s+/gu, ' ')
+    .trim();
+
+const isAsciiMarker = (marker: string): boolean => /^[\u0020-\u007E]+$/u.test(marker);
+
+const hasMarker = (compactText: string, paddedSpacedText: string, marker: string): boolean => {
+  if (!isAsciiMarker(marker)) {
+    return compactText.includes(normalizeForRiskCheck(marker));
+  }
+  const normalizedMarker = normalizeForLatinRiskCheck(marker);
+  if (!normalizedMarker) return false;
+  return paddedSpacedText.includes(` ${normalizedMarker} `);
+};
+
 const responsibilityMarkerGroups = [
   ['参与', '协助', '支持', '配合', 'contributed', 'assisted', 'supported', 'helped'],
-  ['团队', '团队协作', '共同', '协作', 'team', 'collaborated', 'sharedwiththeteam', 'weworked'],
+  ['团队', '团队协作', '共同', '协作', 'team', 'collaborated', 'shared with the team', 'we worked'],
   [
     '个人负责',
     '独立',
@@ -314,7 +357,7 @@ const responsibilityMarkerGroups = [
 ] as const;
 
 const scopeMarkerGroups = [
-  ['部分', '部分模块', '某些模块', 'partof', 'somemodules', 'selectedmodules'],
+  ['部分', '部分模块', '某些模块', 'part of', 'some modules', 'selected modules'],
   [
     '整个',
     '全部',
@@ -324,8 +367,8 @@ const scopeMarkerGroups = [
     '从零到一',
     'entire',
     'whole',
-    'fullsystem',
-    'endtoend',
+    'full system',
+    'end to end',
   ],
 ] as const;
 
@@ -359,6 +402,7 @@ const achievementAndAuthorityMarkers = [
   'managed',
   'supervised',
   'budget',
+  'team lead',
   'teamlead',
 ] as const;
 
@@ -389,20 +433,29 @@ const unsupportedClaimMarkers = [
   'worldwide',
 ] as const;
 
-const hasAnyMarker = (text: string, markers: readonly string[]): boolean =>
-  markers.some((marker) => text.includes(normalizeForRiskCheck(marker)));
+const hasAnyMarker = (
+  compactText: string,
+  spacedText: string,
+  markers: readonly string[],
+): boolean => markers.some((marker) => hasMarker(compactText, spacedText, marker));
 
 type ResumePolishRejection = 'responsibility_scope_changed' | 'unsupported_claim_added';
 
 const getHighRiskChange = (original: string, suggested: string): ResumePolishRejection | null => {
-  const before = normalizeForRiskCheck(original);
-  const after = normalizeForRiskCheck(suggested);
+  const beforeCompact = normalizeForRiskCheck(original);
+  const afterCompact = normalizeForRiskCheck(suggested);
+  const beforeSpaced = ` ${normalizeForLatinRiskCheck(original)} `;
+  const afterSpaced = ` ${normalizeForLatinRiskCheck(suggested)} `;
   if (
     responsibilityMarkerGroups.some(
-      (markers) => hasAnyMarker(before, markers) !== hasAnyMarker(after, markers),
+      (markers) =>
+        hasAnyMarker(beforeCompact, beforeSpaced, markers) !==
+        hasAnyMarker(afterCompact, afterSpaced, markers),
     ) ||
     scopeMarkerGroups.some(
-      (markers) => hasAnyMarker(before, markers) !== hasAnyMarker(after, markers),
+      (markers) =>
+        hasAnyMarker(beforeCompact, beforeSpaced, markers) !==
+        hasAnyMarker(afterCompact, afterSpaced, markers),
     )
   ) {
     return 'responsibility_scope_changed';
@@ -410,17 +463,18 @@ const getHighRiskChange = (original: string, suggested: string): ResumePolishRej
   if (
     achievementAndAuthorityMarkers.some(
       (marker) =>
-        before.includes(normalizeForRiskCheck(marker)) !==
-        after.includes(normalizeForRiskCheck(marker)),
+        hasMarker(beforeCompact, beforeSpaced, marker) !==
+        hasMarker(afterCompact, afterSpaced, marker),
     )
   ) {
     return 'unsupported_claim_added';
   }
   if (
-    unsupportedClaimMarkers.some((marker) => {
-      const normalizedMarker = normalizeForRiskCheck(marker);
-      return !before.includes(normalizedMarker) && after.includes(normalizedMarker);
-    })
+    unsupportedClaimMarkers.some(
+      (marker) =>
+        !hasMarker(beforeCompact, beforeSpaced, marker) &&
+        hasMarker(afterCompact, afterSpaced, marker),
+    )
   ) {
     return 'unsupported_claim_added';
   }
@@ -451,7 +505,7 @@ export const parseResumePolishResponse = (
 ): ResumePolishParseResult => {
   let decoded: unknown;
   try {
-    decoded = JSON.parse(raw);
+    decoded = JSON.parse(stripJsonCodeFence(raw));
   } catch {
     return { ok: false, error: 'invalid_json' };
   }
@@ -469,7 +523,8 @@ export const parseResumePolishResponse = (
     if (!field) return { ok: false, error: 'item_mismatch' };
     if (
       /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/u.test(suggestion.text) ||
-      (!field.allowLineBreaks && /[\r\n]/u.test(suggestion.text))
+      (!field.allowLineBreaks && /[\r\n]/u.test(suggestion.text)) ||
+      field.fixedPrefix.length + suggestion.text.length > MAX_RESUME_TEXT_LENGTH
     ) {
       return { ok: false, error: 'invalid_text' };
     }

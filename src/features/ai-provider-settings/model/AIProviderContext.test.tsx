@@ -589,4 +589,69 @@ describe('AI provider session context', () => {
     view.unmount();
     await waitFor(() => expect(signals.every((signal) => signal.aborted)).toBe(true));
   });
+
+  it('trims baseUrl and model when saving for the session', async () => {
+    const complete = vi.fn().mockResolvedValue({ content: 'OK' });
+    render(
+      <AIProviderProvider client={makeAdapter(complete)}>
+        <SettingsConsumer />
+        <FeatureConsumer />
+      </AIProviderProvider>,
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Base URL' }), {
+      target: { value: `  ${SAVED_BASE_URL}  ` },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'API Key' }), {
+      target: { value: API_KEY },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Model' }), {
+      target: { value: `  ${SAVED_MODEL}  ` },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    expect(screen.getByTestId('client-state').textContent).toContain(
+      JSON.stringify({ baseUrl: SAVED_BASE_URL, model: SAVED_MODEL }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Use saved provider' }));
+    await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+    expect(complete.mock.calls[0]?.[0]).toEqual({ baseUrl: SAVED_BASE_URL, model: SAVED_MODEL });
+  });
+
+  it('allows saving and using loopback providers without an API key while still requiring it for remote URLs', async () => {
+    const complete = vi.fn().mockResolvedValue({ content: 'OK' });
+    render(
+      <AIProviderProvider client={makeAdapter(complete)}>
+        <SettingsConsumer />
+        <FeatureConsumer />
+      </AIProviderProvider>,
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Base URL' }), {
+      target: { value: 'http://localhost:11434/v1' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Model' }), {
+      target: { value: 'llama3.2' },
+    });
+
+    expect(screen.getByTestId('settings-state').textContent).toContain('"canSave":true');
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(screen.getByTestId('client-state').textContent).toContain('"isConfigured":true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use saved provider' }));
+    await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+    expect(complete.mock.calls[0]?.[0]).toEqual({
+      baseUrl: 'http://localhost:11434/v1',
+      model: 'llama3.2',
+    });
+    expect(complete.mock.calls[0]?.[1]).toEqual({ apiKey: '' });
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Base URL' }), {
+      target: { value: SAVED_BASE_URL },
+    });
+    expect(screen.getByTestId('settings-state').textContent).toContain('"canSave":false');
+    expect(screen.getByTestId('settings-state').textContent).toContain(
+      '"connectionStatus":"incomplete"',
+    );
+  });
 });

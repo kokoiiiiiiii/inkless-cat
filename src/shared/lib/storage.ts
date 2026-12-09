@@ -7,6 +7,7 @@ export type StorageIssueKind =
   | 'unavailable'
   | 'read'
   | 'write'
+  | 'quota'
   | 'remove'
   | 'too-large'
   | 'corrupt';
@@ -33,3 +34,21 @@ export const getLocalStorage = (): Storage | null => {
 };
 
 export const getPersistedValueSizeBytes = (value: string): number => value.length * 2;
+
+export const getRecoveryKey = (key: string): string => `${key}/recovery`;
+
+export const isQuotaExceededError = (error: unknown): boolean => {
+  if (error instanceof StorageIssueError) {
+    return error.kind === 'quota';
+  }
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const candidate = error as { name?: unknown; code?: unknown };
+  return (
+    candidate.name === 'QuotaExceededError' ||
+    candidate.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    candidate.code === 22 ||
+    candidate.code === 1014
+  );
+};

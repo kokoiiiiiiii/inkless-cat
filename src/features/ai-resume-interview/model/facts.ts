@@ -1,3 +1,4 @@
+import { stripJsonCodeFence } from '@shared/api/ai';
 import { z } from 'zod';
 
 import type { InterviewAnswer, InterviewSession } from './types';
@@ -6,7 +7,7 @@ export const MAX_FACTS_PER_EXTRACTION = 60;
 export const MAX_FACT_VALUE_LENGTH = 600;
 export const MAX_FACT_INPUT_ANSWERS = 12;
 export const MAX_FACT_INPUT_CODE_UNITS = 6000;
-export const FACT_EXTRACTION_TIMEOUT_MS = 30_000;
+export const FACT_EXTRACTION_TIMEOUT_MS = 120_000;
 
 const factTextSchema = z.string().trim().min(1).max(MAX_FACT_VALUE_LENGTH);
 const stringListSchema = z.array(factTextSchema).max(12).optional();
@@ -387,7 +388,7 @@ export const parseFactExtractionResponse = (
 ): ResumeFact[] => {
   let raw: unknown;
   try {
-    raw = JSON.parse(content);
+    raw = JSON.parse(stripJsonCodeFence(content));
   } catch {
     throw new FactExtractionError('invalid_json');
   }
@@ -413,19 +414,37 @@ export type FactExtractionInput = {
 export const selectFactExtractionInput = (session: InterviewSession): FactExtractionInput => {
   const answers = session.answers.filter((answer) => !answer.skipped && answer.text.trim());
   if (answers.length === 0) throw new FactExtractionError('no_answers');
-  const newestFirst = [...answers].reverse();
-  if (newestFirst.length > MAX_FACT_INPUT_ANSWERS) {
-    const selected = newestFirst.slice(0, MAX_FACT_INPUT_ANSWERS);
-    const total = selected.reduce((sum, answer) => sum + answer.text.length, 0);
+  if (answers.length > MAX_FACT_INPUT_ANSWERS) {
+    const questionPhaseById = new Map(
+      session.questions.map((question) => [question.id, question.phase] as const),
+    );
+    const priorityAnswers = answers.filter((answer) => {
+      const phase = questionPhaseById.get(answer.questionId);
+      return phase === 'targetRole' || phase === 'basics';
+    });
+    const keptPriority = priorityAnswers.slice(-MAX_FACT_INPUT_ANSWERS);
+    const selectedIds = new Set(keptPriority.map((answer) => getAnswerId(answer)));
+    const remainingSlots = MAX_FACT_INPUT_ANSWERS - selectedIds.size;
+    if (remainingSlots > 0) {
+      const remainingNewestFirst = [...answers]
+        .reverse()
+        .filter((answer) => !selectedIds.has(getAnswerId(answer)))
+        .slice(0, remainingSlots);
+      for (const answer of remainingNewestFirst) {
+        selectedIds.add(getAnswerId(answer));
+      }
+    }
+    const includedAnswers = answers.filter((answer) => selectedIds.has(getAnswerId(answer)));
+    const total = includedAnswers.reduce((sum, answer) => sum + answer.text.length, 0);
     if (total > MAX_FACT_INPUT_CODE_UNITS) throw new FactExtractionError('input_too_long');
     return {
       answers,
-      includedAnswers: selected.reverse(),
-      omittedAnswerCount: answers.length - selected.length,
+      includedAnswers,
+      omittedAnswerCount: answers.length - includedAnswers.length,
       totalCodeUnits: total,
     };
   }
-  const totalCodeUnits = newestFirst.reduce((sum, answer) => sum + answer.text.length, 0);
+  const totalCodeUnits = answers.reduce((sum, answer) => sum + answer.text.length, 0);
   if (totalCodeUnits > MAX_FACT_INPUT_CODE_UNITS) throw new FactExtractionError('input_too_long');
   return { answers, includedAnswers: [...answers], omittedAnswerCount: 0, totalCodeUnits };
 };

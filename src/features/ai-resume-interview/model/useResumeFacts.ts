@@ -61,6 +61,42 @@ const getProviderIdentity = (provider: AIInterviewProviderClient) => ({
   streamComplete: provider.streamComplete,
 });
 
+const canonicalizeFactValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map((item) => canonicalizeFactValue(item));
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => [key, canonicalizeFactValue(item)]);
+    return Object.fromEntries(entries);
+  }
+  return value;
+};
+
+const getFactDeduplicationKey = (fact: ResumeFact): string =>
+  `${fact.sourceAnswerId}\u0000${fact.sourceFingerprint}\u0000${fact.kind}\u0000${JSON.stringify(
+    canonicalizeFactValue(fact.value),
+  )}`;
+
+const mergeDeduplicatedFacts = (
+  currentFacts: ResumeFact[],
+  nextFacts: ResumeFact[],
+): ResumeFact[] => {
+  const existingKeys = new Set(
+    currentFacts
+      .filter((fact) => fact.status !== 'stale')
+      .map((fact) => getFactDeduplicationKey(fact)),
+  );
+  const uniqueNext: ResumeFact[] = [];
+  for (const fact of nextFacts) {
+    const key = getFactDeduplicationKey(fact);
+    if (existingKeys.has(key)) continue;
+    existingKeys.add(key);
+    uniqueNext.push(fact);
+  }
+  return markConflicts([...currentFacts, ...uniqueNext]);
+};
+
 export const useResumeFacts = (
   session: InterviewSession | null,
   provider: AIInterviewProviderClient,
@@ -226,7 +262,7 @@ export const useResumeFacts = (
         sessionSnapshot,
         input.includedAnswers,
       );
-      setStoredFacts((currentFacts) => markConflicts([...currentFacts, ...nextFacts]));
+      setStoredFacts((currentFacts) => mergeDeduplicatedFacts(currentFacts, nextFacts));
       setExtractionState('idle');
       setErrorCode(null);
     } catch (error) {

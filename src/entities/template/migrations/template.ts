@@ -3,6 +3,7 @@ import { type AppError, createAppError } from '@shared/lib/errors';
 import { err, isErr, ok, type Result } from '@shared/lib/result';
 
 import { migrateResume } from '../../resume/migrations/resume';
+import { BUILT_IN_TEMPLATE_ID_SET } from '../lib/constants';
 import { normalizeTemplateTheme } from '../lib/normalizers';
 import { resumeTemplateInputSchema, resumeTemplateSchema } from '../schema/template';
 import type { ResumeTemplate, ResumeTemplateInput } from '../types';
@@ -89,12 +90,26 @@ export const migrateTemplates = (
     return ok([]);
   }
 
+  const seenIds = new Set<string>();
   const normalized: ResumeTemplate[] = [];
   for (const template of templates) {
     const templateResult = migrateTemplate(template);
     if (isErr(templateResult)) {
       return err(templateResult.error);
     }
+    const id = templateResult.value.id;
+    if (BUILT_IN_TEMPLATE_ID_SET.has(id)) {
+      return err(
+        createAppError(
+          'INVALID_WORKSPACE',
+          `Custom template "${id}" collides with a built-in template id.`,
+        ),
+      );
+    }
+    if (seenIds.has(id)) {
+      return err(createAppError('INVALID_WORKSPACE', `Duplicate custom template id "${id}".`));
+    }
+    seenIds.add(id);
     normalized.push(templateResult.value);
   }
 

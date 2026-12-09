@@ -1,3 +1,4 @@
+import { stripJsonCodeFence } from '@shared/api/ai';
 import { MAX_RESUME_TEXT_LENGTH } from '@shared/lib/limits';
 
 import type { AIEnhancementFieldValue, AIEnhancementTarget } from '../model/types';
@@ -45,9 +46,9 @@ export const validateEnhancementResult = (
 ): EnhancementValidationResult => {
   if (typeof response !== 'string') return { ok: false, error: 'invalid_response' };
   if (!response.trim()) return { ok: false, error: 'empty_output' };
-  if (hasCodeFence(response)) return { ok: false, error: 'code_fence' };
 
   if (target.kind !== 'experience-highlights') {
+    if (hasCodeFence(response)) return { ok: false, error: 'code_fence' };
     const textError = validateText(response, true);
     return textError ? { ok: false, error: textError } : { ok: true, value: response };
   }
@@ -58,9 +59,12 @@ export const validateEnhancementResult = (
     return { ok: false, error: 'response_too_long' };
   }
 
+  const normalizedResponse = stripJsonCodeFence(response);
+  if (hasCodeFence(normalizedResponse)) return { ok: false, error: 'code_fence' };
+
   let parsed: unknown;
   try {
-    parsed = JSON.parse(response);
+    parsed = JSON.parse(normalizedResponse);
   } catch {
     return { ok: false, error: 'invalid_highlights' };
   }
@@ -80,6 +84,7 @@ export const validateEnhancementResult = (
   const validatedItems: string[] = [];
   for (const item of items) {
     if (typeof item !== 'string') return { ok: false, error: 'invalid_highlights' };
+    if (hasCodeFence(item)) return { ok: false, error: 'code_fence' };
     const textError = validateText(item, false);
     if (textError === 'response_too_long') return { ok: false, error: 'item_too_long' };
     if (textError) return { ok: false, error: textError };

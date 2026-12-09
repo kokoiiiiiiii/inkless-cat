@@ -1,11 +1,13 @@
 import { createEmptyResume } from '@entities/resume';
-import type { ResumeTemplate } from '@entities/template';
+import { DEFAULT_TEMPLATE_ID, type ResumeTemplate } from '@entities/template';
 import { UI_STORE_PERSIST_KEY } from '@shared/lib/storage';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { unblockPersistenceWrites } from '@shared/lib/store';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useUIStore } from './ui.store';
 
 const resetUIStoreState = () => {
+  unblockPersistenceWrites(UI_STORE_PERSIST_KEY);
   useUIStore.setState({
     theme: 'light',
     templateId: '',
@@ -13,6 +15,7 @@ const resetUIStoreState = () => {
     templatePanelOpen: false,
     modulePanelOpen: false,
     mobileView: 'editor',
+    uiRevision: 0,
   });
   useUIStore.persist?.clearStorage();
 };
@@ -29,6 +32,11 @@ const mockTemplate: ResumeTemplate = {
 describe('ui store', () => {
   beforeEach(() => {
     resetUIStoreState();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    unblockPersistenceWrites(UI_STORE_PERSIST_KEY);
   });
 
   it('switches theme and syncs document attributes', () => {
@@ -48,14 +56,20 @@ describe('ui store', () => {
     expect(state.customTemplates[0]?.id).toBe('custom-1');
   });
 
-  it('resets panel states', () => {
-    const { setTemplatePanelOpen, setModulePanelOpen, resetPanels } = useUIStore.getState();
+  it('resets panel states without writing to localStorage', () => {
+    const setItemSpy = vi.spyOn(localStorage, 'setItem');
+    const { setTemplatePanelOpen, setModulePanelOpen, setMobileView, resetPanels } =
+      useUIStore.getState();
     setTemplatePanelOpen(true);
     setModulePanelOpen(true);
+    setMobileView('preview');
     resetPanels();
+
     const state = useUIStore.getState();
     expect(state.templatePanelOpen).toBe(false);
     expect(state.modulePanelOpen).toBe(false);
+    expect(state.mobileView).toBe('preview');
+    expect(setItemSpy).not.toHaveBeenCalled();
   });
 
   it('persists ui state to storage', () => {
@@ -70,11 +84,32 @@ describe('ui store', () => {
     expect(stored ?? '').not.toContain('mobileView');
   });
 
-  it('keeps valid templates when recovering a same-version state with one invalid template', async () => {
+  it('commits replaceUIState atomically in a single storage write and guards dangling templateId', () => {
+    useUIStore.getState().setTemplatePanelOpen(true);
+    const setItemSpy = vi.spyOn(localStorage, 'setItem');
+
+    useUIStore.getState().replaceUIState({
+      theme: 'dark',
+      templateId: 'non-existent-dangling-id',
+      customTemplates: [mockTemplate],
+      resetPanels: true,
+      mobileView: 'editor',
+    });
+
+    expect(setItemSpy).toHaveBeenCalledTimes(1);
+    const state = useUIStore.getState();
+    expect(state.theme).toBe('dark');
+    expect(state.templateId).toBe(DEFAULT_TEMPLATE_ID);
+    expect(state.customTemplates).toHaveLength(1);
+    expect(state.templatePanelOpen).toBe(false);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('keeps valid templates when recovering a same-version state with one invalid template and resets dangling templateId', async () => {
     const raw = JSON.stringify({
       state: {
         theme: 'dark',
-        templateId: 'custom-1',
+        templateId: 'broken',
         customTemplates: [mockTemplate, { id: 'broken', name: 'Broken', sample: null }],
       },
       version: 1,
@@ -86,6 +121,7 @@ describe('ui store', () => {
     expect(useUIStore.getState().customTemplates.map((template) => template.id)).toEqual([
       mockTemplate.id,
     ]);
+    expect(useUIStore.getState().templateId).toBe(DEFAULT_TEMPLATE_ID);
     expect(localStorage.getItem(UI_STORE_PERSIST_KEY)).toBe(raw);
 
     useUIStore.getState().setTheme('light');
@@ -146,5 +182,25 @@ describe('ui store', () => {
       expect.objectContaining({ id: blankNamedTemplate.id, name: '未命名模板' }),
       expect.objectContaining({ id: unaffectedTemplate.id, name: 'Unaffected Template' }),
     ]);
+  });
+
+  it('rejects future-version and malformed UI envelopes without overwriting localStorage', async () => {
+    const futureRaw = JSON.stringify({
+      state: { theme: 'dark', templateId: DEFAULT_TEMPLATE_ID, customTemplates: [] },
+      version: 2,
+    });
+    localStorage.setItem(UI_STORE_PERSIST_KEY, futureRaw);
+
+    await useUIStore.persist?.rehydrate();
+    useUIStore.getState().setTheme('light');
+    expect(localStorage.getItem(UI_STORE_PERSIST_KEY)).toBe(futureRaw);
+
+    unblockPersistenceWrites(UI_STORE_PERSIST_KEY);
+    const malformedRaw = '[]';
+    localStorage.setItem(UI_STORE_PERSIST_KEY, malformedRaw);
+
+    await useUIStore.persist?.rehydrate();
+    useUIStore.getState().setTheme('dark');
+    expect(localStorage.getItem(UI_STORE_PERSIST_KEY)).toBe(malformedRaw);
   });
 });

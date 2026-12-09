@@ -135,12 +135,15 @@ export const resumePersonalInputSchema = z
   })
   .strip();
 
+export const MIN_PHOTO_SIZE = 48;
+export const MAX_PHOTO_SIZE = 400;
+
 export const resumeSettingsInputSchema = z
   .object({
     personal: z
       .object({
         showPhoto: z.boolean().optional(),
-        photoSize: z.number().finite().optional(),
+        photoSize: z.number().finite().min(MIN_PHOTO_SIZE).max(MAX_PHOTO_SIZE).optional(),
         photoPosition: z.enum(['left', 'right']).optional(),
       })
       .strip()
@@ -150,7 +153,7 @@ export const resumeSettingsInputSchema = z
 
 export const resumeInputSchema = z
   .object({
-    schemaVersion: z.number().int().optional(),
+    schemaVersion: z.number().int().min(1).optional(),
     personal: resumePersonalInputSchema,
     socials: z.array(resumeSocialInputSchema).max(MAX_SECTION_ITEMS).optional(),
     experience: z.array(resumeExperienceInputSchema).max(MAX_SECTION_ITEMS).optional(),
@@ -287,7 +290,7 @@ export const resumeSettingsSchema = z
     personal: z
       .object({
         showPhoto: z.boolean().optional(),
-        photoSize: z.number().finite().optional(),
+        photoSize: z.number().finite().min(MIN_PHOTO_SIZE).max(MAX_PHOTO_SIZE).optional(),
         photoPosition: z.enum(['left', 'right']).optional(),
       })
       .strip()

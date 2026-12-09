@@ -486,4 +486,17 @@ describe('useResumeFacts', () => {
     expect(result.current.extractionState).toBe('failed');
     expect(result.current.errorCode).toBe('invalid_schema');
   });
+
+  it('deduplicates identical extracted facts on re-extraction', async () => {
+    const provider = createProvider();
+    const { result } = renderHook(() => useResumeFacts(makeSession(), provider, 'en'), { wrapper });
+
+    await act(async () => result.current.extract());
+    expect(result.current.facts).toHaveLength(1);
+    const firstId = result.current.facts[0]?.id;
+
+    await act(async () => result.current.extract());
+    expect(result.current.facts).toHaveLength(1);
+    expect(result.current.facts[0]?.id).toBe(firstId);
+  });
 });

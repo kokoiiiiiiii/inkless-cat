@@ -1,6 +1,7 @@
 import './AIProviderSettingsDialog.css';
 
 import { useI18n } from '@shared/i18n';
+import { acquireBodyScrollLock } from '@shared/lib';
 import { StudioIcon } from '@shared/ui/icons';
 import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -53,13 +54,12 @@ const AIProviderSettingsDialog = ({
     const dialog = dialogRef.current;
     if (!dialog) return;
     const trigger = triggerRef.current;
-    const previousBodyOverflow = document.body.style.overflow;
+    const releaseScrollLock = acquireBodyScrollLock();
     let isComposing = false;
     const focusableSelector =
       'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const getFocusableElements = () => [...dialog.querySelectorAll<HTMLElement>(focusableSelector)];
     getFocusableElements()[1]?.focus();
-    document.body.style.overflow = 'hidden';
 
     const handleCompositionStart = () => {
       isComposing = true;
@@ -101,7 +101,7 @@ const AIProviderSettingsDialog = ({
       document.removeEventListener('compositionstart', handleCompositionStart, true);
       document.removeEventListener('compositionend', handleCompositionEnd, true);
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousBodyOverflow;
+      releaseScrollLock();
       trigger?.focus();
     };
   }, [closeDialog, open, triggerRef]);
@@ -158,7 +158,7 @@ const AIProviderSettingsDialog = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[60] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/50 px-3 py-5 dark:bg-black/70 sm:px-6${studio('pc-studio-dialog-backdrop')}`}
+      className={`fixed inset-0 z-[60] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/50 px-3 py-5 sm:px-6 dark:bg-black/70 print:hidden${studio('pc-studio-dialog-backdrop')}`}
       data-studio-variant={isStudio ? 'pc-studio' : undefined}
       data-testid={isStudio ? 'pc-provider-settings-backdrop' : undefined}
     >

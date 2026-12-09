@@ -1,3 +1,4 @@
+export { stripJsonCodeFence } from './json-fence';
 export type {
   ChatCompletionAdapter,
   CompleteOptions,
@@ -7,6 +8,8 @@ export type {
 export {
   buildChatCompletionsUrl,
   createOpenAICompatibleClient,
+  isLocalProviderBaseUrl,
+  MAX_AI_RESPONSE_BYTES,
   openAICompatibleClient,
   validateProviderConfiguration,
 } from './openai-compatible-client';

@@ -38,6 +38,9 @@ const createController = (
   session,
   isConfigured,
   connectionStatus: isConfigured ? 'ready' : 'not_configured',
+  providerConfiguration: isConfigured
+    ? { baseUrl: 'https://provider.example/v1', model: 'deepseek-chat' }
+    : null,
   openerRef: { current: null },
   open: vi.fn(),
   close: vi.fn(),
@@ -243,5 +246,24 @@ describe('AIEnhancementInlinePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '配置 AI 服务' }));
     expect(onConfigureProvider).toHaveBeenCalledOnce();
     expect(controller.generate).not.toHaveBeenCalled();
+  });
+
+  it('exposes all 4 enhancement modes and discloses the configured endpoint and model before sending', () => {
+    const controller = createController(createSession('idle'));
+    renderPanel(controller);
+
+    const modeSelect = screen.getByTestId<HTMLSelectElement>('pc-ai-inline-mode');
+    expect([...modeSelect.options].map((option) => option.value)).toEqual([
+      'professional',
+      'concise',
+      'expand',
+      'outcome',
+    ]);
+    fireEvent.change(modeSelect, { target: { value: 'outcome' } });
+    expect(controller.setMode).toHaveBeenCalledWith('outcome');
+
+    const disclosure = screen.getByTestId('ai-enhancement-provider-disclosure');
+    expect(disclosure.textContent).toContain('deepseek-chat');
+    expect(disclosure.textContent).toContain('https://provider.example/v1');
   });
 });

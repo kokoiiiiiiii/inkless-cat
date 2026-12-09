@@ -26,6 +26,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const hasValidUsage = (value: unknown) => isRecord(value);
 
+const allowedChoiceFields = new Set([
+  'index',
+  'delta',
+  'logprobs',
+  'finish_reason',
+  'content_filter_results',
+  'content_filter_offsets',
+  'native_finish_reason',
+  'stop_reason',
+  'matched_stop',
+  'seed',
+  'token_ids',
+]);
+
 const nonTextDeltaFields = new Set([
   'tool_calls',
   'function_call',
@@ -33,6 +47,7 @@ const nonTextDeltaFields = new Set([
   'audio',
   'reasoning',
   'reasoning_content',
+  'reasoning_details',
   'images',
   'annotations',
 ]);
@@ -43,7 +58,13 @@ const validateAndReadTextDelta = (value: unknown): string | null => {
   }
 
   if (value.choices.length === 0) {
-    if (hasValidUsage(value.usage)) return null;
+    if (
+      hasValidUsage(value.usage) ||
+      value.usage === null ||
+      Array.isArray(value.prompt_filter_results)
+    ) {
+      return null;
+    }
     throw new ProviderError('stream_invalid');
   }
   if (value.choices.length !== 1) throw new ProviderError('stream_invalid');
@@ -53,7 +74,7 @@ const validateAndReadTextDelta = (value: unknown): string | null => {
     throw new ProviderError('stream_invalid');
   }
   for (const key of Object.keys(choice)) {
-    if (!['index', 'delta', 'logprobs', 'finish_reason'].includes(key)) {
+    if (!allowedChoiceFields.has(key)) {
       throw new ProviderError('stream_invalid');
     }
   }
@@ -77,7 +98,7 @@ const validateAndReadTextDelta = (value: unknown): string | null => {
       throw new ProviderError('stream_invalid');
     }
   }
-  if ('role' in delta && typeof delta.role !== 'string') {
+  if ('role' in delta && delta.role !== null && typeof delta.role !== 'string') {
     throw new ProviderError('stream_invalid');
   }
   if ('content' in delta && delta.content !== null && typeof delta.content !== 'string') {
@@ -86,7 +107,7 @@ const validateAndReadTextDelta = (value: unknown): string | null => {
   if ('refusal' in delta && delta.refusal !== null && typeof delta.refusal !== 'string') {
     throw new ProviderError('stream_invalid');
   }
-  if ('tool_calls' in delta && !Array.isArray(delta.tool_calls)) {
+  if ('tool_calls' in delta && delta.tool_calls !== null && !Array.isArray(delta.tool_calls)) {
     throw new ProviderError('stream_invalid');
   }
   if ('function_call' in delta && delta.function_call !== null && !isRecord(delta.function_call)) {

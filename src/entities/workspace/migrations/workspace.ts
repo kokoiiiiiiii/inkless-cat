@@ -28,7 +28,7 @@ const buildWorkspace = (input: Omit<WorkspaceData, 'version'>): Result<Workspace
     );
   }
 
-  return ok(workspace);
+  return ok(validated.data);
 };
 
 export const migrateWorkspace = (input: unknown): Result<WorkspaceData, AppError> => {

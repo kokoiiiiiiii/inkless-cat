@@ -5,6 +5,7 @@ export * from './id';
 export * from './limits';
 export * from './logger';
 export * from './result';
+export * from './scrollLock';
 export * from './storage';
 export * from './store';
 export * from './urls';

@@ -1,7 +1,12 @@
 import { getCustomSectionKey } from '@entities/module';
 import type { ResumeCustomSection, ResumeData } from '@entities/resume';
 
-import { escapeMarkdownText, formatList, normalizeField } from '../../formatters';
+import {
+  escapeMarkdownInline,
+  escapeMarkdownText,
+  formatList,
+  normalizeField,
+} from '../../formatters';
 import type { IncludePredicate, MarkdownContext } from '../types';
 
 const renderCustomSectionContent = (
@@ -18,12 +23,12 @@ const renderCustomSectionContent = (
     }
     return fields.map((field) => {
       if (field.label && field.value) {
-        return `- **${escapeMarkdownText(field.label)}**${ctx.colon}${escapeMarkdownText(field.value)}`;
+        return `- **${escapeMarkdownInline(field.label)}**${ctx.colon}${escapeMarkdownInline(field.value)}`;
       }
       if (field.label) {
-        return `- **${escapeMarkdownText(field.label)}**`;
+        return `- **${escapeMarkdownInline(field.label)}**`;
       }
-      return `- ${escapeMarkdownText(field.value)}`;
+      return `- ${escapeMarkdownInline(field.value)}`;
     });
   }
 
@@ -33,7 +38,8 @@ const renderCustomSectionContent = (
   }
 
   if (Array.isArray(section.items) && section.items.length > 0) {
-    return [formatList(section.items)];
+    const formatted = formatList(section.items);
+    return formatted ? [formatted] : [];
   }
 
   return [];
@@ -57,13 +63,12 @@ export const renderCustomSections = (
     if (!includeSection(key)) {
       continue;
     }
-    const fallback = ctx.translate('exporter.markdown.customHeadingFallback', 'Custom Module');
-    lines.push(`## ${escapeMarkdownText(section.title || fallback)}`);
     const content = renderCustomSectionContent(section, ctx);
-    if (content.length > 0) {
-      lines.push(...content);
+    if (content.length === 0) {
+      continue;
     }
-    lines.push('');
+    const fallback = ctx.translate('exporter.markdown.customHeadingFallback', 'Custom Module');
+    lines.push(`## ${escapeMarkdownInline(section.title || fallback)}`, ...content, '');
   }
   return lines;
 };

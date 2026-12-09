@@ -310,13 +310,16 @@ export const getResumeDraftBasisKey = (
   provider: {
     configuration: Readonly<{ baseUrl: string; model: string }> | null;
     isConfigured: boolean;
-    connectionStatus: string;
+    connectionStatus?: string;
   },
   entityState?: { links: FactEntityLink[]; separations: FactEntitySeparation[] },
 ): string =>
   JSON.stringify({
     session,
     facts,
-    provider,
+    provider: {
+      configuration: provider.configuration,
+      isConfigured: provider.isConfigured,
+    },
     entityState: entityState ?? { links: [], separations: [] },
   });
