@@ -11,6 +11,8 @@ export const topbar = {
   themeLight: '日间模式',
   themeDark: '夜间模式',
   toggleLang: 'English',
+  backToStudio: '返回新版工作台',
+  exportJson: '导出简历 JSON',
   importError: '导入失败，请确认文件内容为合法的 JSON 简历数据。',
   logoAlt: 'Inkless Cat 标志',
   subtitle: '无墨猫简历编辑器',

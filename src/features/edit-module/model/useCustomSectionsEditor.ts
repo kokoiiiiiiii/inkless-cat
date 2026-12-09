@@ -42,22 +42,23 @@ const createCustomSectionHandlers = (
   handleCustomItemsChange: (sectionId: string, value: string) => {
     if (value.length > MAX_RESUME_TEXT_LENGTH * MAX_SECTION_ITEMS) {
       reportLimit(MAX_RESUME_TEXT_LENGTH * MAX_SECTION_ITEMS);
-      return;
+      return false;
     }
     const items = cleanListInput(value);
     if (items.length > MAX_SECTION_ITEMS) {
       reportLimit(MAX_SECTION_ITEMS);
-      return;
+      return false;
     }
     if (items.some((item) => item.length > MAX_RESUME_TEXT_LENGTH)) {
       reportLimit(MAX_RESUME_TEXT_LENGTH);
-      return;
+      return false;
     }
     mutate(sectionId, (section) => {
       if (section.mode === 'list') {
         section.items = items;
       }
     });
+    return true;
   },
   handleCustomModeChange: (sectionId: string, mode: ResumeCustomSection['mode']) => {
     const current = resume.customSections.find((section) => section.id === sectionId);
@@ -190,7 +191,11 @@ export const useCustomSectionsEditor = (
 
   const reportLimit = useCallback(
     (limit: number) => {
-      showError(createAppError('LIMIT_EXCEEDED', t('common.errors.limitExceeded', { limit })));
+      showError(
+        createAppError('LIMIT_EXCEEDED', t('common.errors.limitExceeded', { limit }), {
+          details: { limit },
+        }),
+      );
     },
     [showError, t],
   );

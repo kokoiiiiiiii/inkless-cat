@@ -50,12 +50,20 @@ export const PersonalHeader = ({
   const hasName = Boolean(fullName);
   const hasTitle = Boolean(title);
 
+  const handleSectionRef = (node: HTMLDivElement | null) => {
+    registerSectionRef?.('personal', '__section__', node);
+  };
+
   return (
-    <div className={cn('flex flex-col gap-6 pb-6', variant.divider)} style={themeStyles.divider}>
-      <div className="flex flex-col gap-6">
+    <div
+      ref={handleSectionRef}
+      className={cn('flex min-w-0 flex-col gap-6 pb-6', variant.divider)}
+      style={themeStyles.divider}
+    >
+      <div className="flex min-w-0 flex-col gap-6">
         <div
           className={cn(
-            'flex flex-col gap-4 sm:items-center sm:justify-between sm:gap-6 print:items-center print:justify-between',
+            'flex min-w-0 flex-col gap-4 sm:items-center sm:justify-between sm:gap-6 print:items-center print:justify-between',
             shouldShowPhoto
               ? photoPosition === 'left'
                 ? 'sm:flex-row-reverse print:flex-row-reverse'
@@ -63,12 +71,12 @@ export const PersonalHeader = ({
               : 'sm:flex-row print:flex-row',
           )}
         >
-          <div className="space-y-2 sm:flex-1">
+          <div className="min-w-0 space-y-2 sm:flex-1">
             <h1
               className={cn(
-                'text-3xl font-semibold tracking-tight',
+                'text-3xl font-semibold tracking-tight break-words',
                 variant.heading,
-                !hasName && 'italic opacity-45',
+                !hasName && 'italic opacity-45 print:hidden',
               )}
               style={themeStyles.heading}
               data-placeholder={hasName ? undefined : 'true'}
@@ -77,9 +85,9 @@ export const PersonalHeader = ({
             </h1>
             <p
               className={cn(
-                'text-base font-medium',
+                'text-base font-medium break-words',
                 variant.subheading,
-                !hasTitle && 'italic opacity-45',
+                !hasTitle && 'italic opacity-45 print:hidden',
               )}
               style={themeStyles.subheading}
               data-placeholder={hasTitle ? undefined : 'true'}
@@ -91,7 +99,9 @@ export const PersonalHeader = ({
             <img
               src={photoSource}
               alt={t('preview.candidatePhoto')}
-              className="shrink-0 rounded-3xl object-cover shadow-lg ring-4 shadow-slate-300/30 ring-slate-200/50 dark:ring-slate-700/40"
+              loading="eager"
+              decoding="sync"
+              className="shrink-0 rounded-3xl object-cover shadow-lg ring-4 shadow-slate-300/30 ring-slate-200/50 dark:ring-slate-700/40 print:border print:border-slate-200 print:shadow-none print:ring-0"
               style={{
                 width: `${photoSize}px`,
                 height: `${photoSize}px`,
@@ -102,14 +112,26 @@ export const PersonalHeader = ({
           )}
         </div>
         {contactItems.length > 0 && (
-          <div className={cn('text-sm', variant.metaWrapper)} style={themeStyles.muted}>
+          <div className={cn('min-w-0 text-sm', variant.metaWrapper)} style={themeStyles.muted}>
             <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 print:grid-cols-2">
               {contactItems.map((item) => (
-                <div key={item.id} className="grid grid-cols-[auto_1fr] items-baseline gap-x-2">
-                  <dt className={cn('font-medium', variant.metaLabel)} style={themeStyles.heading}>
+                <div
+                  key={item.id}
+                  ref={(node) => {
+                    registerSectionRef?.('personal', item.id, node);
+                  }}
+                  className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2"
+                >
+                  <dt
+                    className={cn('shrink-0 font-medium', variant.metaLabel)}
+                    style={themeStyles.heading}
+                  >
                     {item.label}
                   </dt>
-                  <dd className={cn('break-words', variant.metaValue)} style={themeStyles.text}>
+                  <dd
+                    className={cn('min-w-0 break-words', variant.metaValue)}
+                    style={themeStyles.text}
+                  >
                     {item.value}
                   </dd>
                 </div>
@@ -127,7 +149,10 @@ export const PersonalHeader = ({
           variant={variant}
           headingStyle={themeStyles.heading}
         >
-          <p className={cn('text-base leading-7', variant.metaValue)} style={themeStyles.text}>
+          <p
+            className={cn('text-base leading-7 break-words whitespace-pre-wrap', variant.metaValue)}
+            style={themeStyles.text}
+          >
             {personal.summary}
           </p>
         </SectionContainer>

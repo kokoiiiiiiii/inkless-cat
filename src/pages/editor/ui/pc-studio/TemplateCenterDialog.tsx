@@ -1,6 +1,8 @@
 /* eslint-disable tailwindcss/no-custom-classname -- PC Studio uses scoped CSS classes defined in pc-studio.css. */
 import type { ResumeTemplate, TemplateUpdatePayload } from '@entities/template';
+import { resolveTemplateCopy } from '@features/editor-shell';
 import { useI18n } from '@shared/i18n';
+import { acquireBodyScrollLock } from '@shared/lib/scrollLock';
 import { StudioIcon } from '@shared/ui/icons';
 import { TemplateSelector } from '@widgets/template-selector';
 import type { RefObject } from 'react';
@@ -15,7 +17,7 @@ type TemplateCenterDialogProps = {
   onClose: () => void;
   onStyleChange: (template: ResumeTemplate) => void;
   onLoadSample: (template: ResumeTemplate) => void;
-  onSaveTemplate: (payload: TemplateUpdatePayload) => void;
+  onSaveTemplate: (payload: TemplateUpdatePayload) => boolean | void;
   onDeleteTemplate: (templateId: string) => void;
   onUpdateTemplate: (templateId: string, updates: TemplateUpdatePayload) => void;
 };
@@ -45,12 +47,22 @@ const TemplateCenterDialog = ({
     const dialog = dialogRef.current;
     if (!dialog) return;
     const trigger = triggerRef.current;
-    const previousOverflow = document.body.style.overflow;
+    const releaseScrollLock = acquireBodyScrollLock();
+    let isComposing = false;
     closeRef.current?.focus();
-    document.body.style.overflow = 'hidden';
+
+    const handleCompositionStart = () => {
+      isComposing = true;
+    };
+    const handleCompositionEnd = () => {
+      isComposing = false;
+    };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.isComposing && event.keyCode !== 229) {
+      if (event.key === 'Escape') {
+        if (isComposing || event.isComposing || event.keyCode === 229) {
+          return;
+        }
         event.preventDefault();
         onClose();
         return;
@@ -63,24 +75,44 @@ const TemplateCenterDialog = ({
       const last = elements.at(-1);
       if (!first || !last) {
         event.preventDefault();
-      } else if (event.shiftKey && document.activeElement === first) {
+        return;
+      }
+      const activeElement = document.activeElement;
+      if (!activeElement || !dialog.contains(activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && activeElement === first) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && activeElement === last) {
         event.preventDefault();
         first.focus();
       }
     };
 
+    document.addEventListener('compositionstart', handleCompositionStart, true);
+    document.addEventListener('compositionend', handleCompositionEnd, true);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      document.removeEventListener('compositionstart', handleCompositionStart, true);
+      document.removeEventListener('compositionend', handleCompositionEnd, true);
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       trigger?.focus();
     };
   }, [onClose, open, triggerRef]);
 
   if (!open) return null;
+
+  const activeBuiltIn = builtInTemplates.find((item) => item.id === activeTemplateId);
+  const activeCustom = customTemplates.find((item) => item.id === activeTemplateId);
+  const activeTemplateLabel = activeBuiltIn
+    ? resolveTemplateCopy(activeBuiltIn, false, t).name
+    : activeCustom
+      ? activeCustom.name
+      : activeTemplateId;
 
   return (
     <div
@@ -103,10 +135,7 @@ const TemplateCenterDialog = ({
             <span className="pc-eyebrow">{t('editor.pcStudio.template')}</span>
             <h2 id="pc-template-title">{t('editor.pcStudio.templateTitle')}</h2>
             <p id="pc-template-description">
-              {t('editor.pcStudio.currentTemplate')}:{' '}
-              {[...builtInTemplates, ...customTemplates].find(
-                (item) => item.id === activeTemplateId,
-              )?.name ?? activeTemplateId}
+              {t('editor.pcStudio.currentTemplate')}: {activeTemplateLabel}
             </p>
           </div>
           <button

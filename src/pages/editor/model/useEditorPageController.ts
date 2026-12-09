@@ -3,6 +3,7 @@ import { DEFAULT_TEMPLATE_ID, templates as builtInTemplates } from '@entities/te
 import { useUIActions, useUIState } from '@entities/ui';
 import {
   useCustomSectionPrompt,
+  useDestructiveAction,
   useEditorIoActions,
   useEditorPanels,
   useEditorTemplatePanel,
@@ -15,7 +16,7 @@ import { useModulesPanelController } from '@features/modules-panel';
 import { useSortableSections } from '@features/sort-modules';
 import { useMediaQuery } from '@shared/hooks';
 import { useI18n } from '@shared/i18n';
-import { useDeferredValue } from 'react';
+import { useCallback, useDeferredValue } from 'react';
 
 export const useEditorPageController = () => {
   const { t, setLocale } = useI18n();
@@ -36,8 +37,25 @@ export const useEditorPageController = () => {
     toggleSection,
     reorderSections,
     addCustomSection: appendCustomSection,
-    removeCustomSection,
+    removeCustomSection: deleteCustomSection,
   } = useSortableSections();
+  const runDestructiveAction = useDestructiveAction();
+  const removeCustomSection = useCallback(
+    (sectionId: string) => {
+      const target = customSections.find((section) => section.id === sectionId);
+      if (!target) return;
+      runDestructiveAction(
+        t('modules.customSection.confirmDelete', {
+          name: target.title || t('modules.customSection.untitled'),
+        }),
+        () => {
+          deleteCustomSection(sectionId);
+          return true;
+        },
+      );
+    },
+    [customSections, deleteCustomSection, runDestructiveAction, t],
+  );
   const { prepareImportFromJson, commitPreparedImport } = useImportResume();
   const { exportJson, exportWorkspaceJson, exportMarkdown } = useExportResume();
   const deferredResume = useDeferredValue(resume);

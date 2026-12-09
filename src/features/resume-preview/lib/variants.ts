@@ -21,7 +21,7 @@ export type VariantConfig = {
 };
 
 const modernVariant: VariantConfig = {
-  article: 'border border-slate-200/80 bg-white/90 text-slate-600 shadow-soft',
+  article: 'border border-slate-200/80 bg-white/90 text-slate-600 shadow-soft print:bg-white',
   heading: 'text-slate-900',
   subheading: 'text-blue-600',
   metaWrapper: 'text-slate-500',
@@ -39,7 +39,7 @@ const modernVariant: VariantConfig = {
 };
 
 const customVariant: VariantConfig = {
-  article: 'border border-slate-200/50 bg-white/95 shadow-soft',
+  article: 'border border-slate-200/50 bg-white/95 shadow-soft print:bg-white',
   heading: '',
   subheading: '',
   metaWrapper: '',

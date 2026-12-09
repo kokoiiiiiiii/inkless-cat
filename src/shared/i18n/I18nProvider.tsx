@@ -136,6 +136,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
 
   const dictRef = useRef<DictMap>(createInitialDictionary());
   const namespaceLoadsRef = useRef(new Map<string, Promise<void>>());
+  const requestedNamespacesRef = useRef(new Set<LazyNamespace>());
   const [dictionaryRevision, setDictionaryRevision] = useState(0);
 
   useEffect(() => {
@@ -147,6 +148,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
 
   const loadNamespace = useCallback(
     (namespace: LazyNamespace) => {
+      requestedNamespacesRef.current.add(namespace);
       const key = `${locale}:${namespace}`;
       const existing = namespaceLoadsRef.current.get(key);
       if (existing) return existing;
@@ -206,8 +208,17 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  useEffect(() => {
+    for (const namespace of requestedNamespacesRef.current) {
+      void loadNamespace(namespace).catch(() => {
+        // Individual callers surface load errors when opening lazy features.
+      });
+    }
+  }, [locale, loadNamespace]);
+
   const t = useCallback(
     <K extends string>(key: TranslationKey | K, vars?: Interpolations) => {
+      void dictionaryRevision;
       const raw = getByPath(dictRef.current[locale], key);
       if (raw === undefined && DEV) {
         console.warn(`[i18n] Missing key: ${key} in ${locale}`);
@@ -215,7 +226,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
       const str = typeof raw === 'string' ? raw : key;
       return interpolate(str, vars);
     },
-    [locale],
+    [locale, dictionaryRevision],
   );
 
   const register = useCallback((ns: string, resources: Partial<Record<Locale, Dict>>) => {

@@ -65,6 +65,7 @@ const PCStudioPersonalSection = memo(
         id: 'email',
         key: 'email' as const,
         labelKey: 'emailLabel' as const,
+        defaultLabel: t('modules.personal.fields.email.label'),
         label: personal.emailLabel || t('modules.personal.fields.email.label'),
         value: personal.email || '',
         placeholder: t('modules.personal.fields.email.placeholder'),
@@ -74,6 +75,7 @@ const PCStudioPersonalSection = memo(
         id: 'location',
         key: 'location' as const,
         labelKey: 'locationLabel' as const,
+        defaultLabel: t('modules.personal.fields.location.label'),
         label: personal.locationLabel || t('modules.personal.fields.location.label'),
         value: personal.location || '',
         placeholder: t('modules.personal.fields.location.placeholder'),
@@ -83,6 +85,7 @@ const PCStudioPersonalSection = memo(
         id: 'phone',
         key: 'phone' as const,
         labelKey: 'phoneLabel' as const,
+        defaultLabel: t('modules.personal.fields.phone.label'),
         label: personal.phoneLabel || t('modules.personal.fields.phone.label'),
         value: personal.phone || '',
         placeholder: t('modules.personal.fields.phone.placeholder'),
@@ -131,7 +134,7 @@ const PCStudioPersonalSection = memo(
             <input
               className={inputClass}
               type="text"
-              value={personal.fullName}
+              value={personal.fullName ?? ''}
               placeholder={t('modules.personal.fields.fullName.placeholder')}
               data-studio-field-id="personal.fullName"
               onChange={(event) => onChange('fullName', event.target.value)}
@@ -143,7 +146,7 @@ const PCStudioPersonalSection = memo(
             <input
               className={inputClass}
               type="text"
-              value={personal.title}
+              value={personal.title ?? ''}
               placeholder={t('modules.personal.fields.title.placeholder')}
               data-studio-field-id="personal.title"
               onChange={(event) => onChange('title', event.target.value)}
@@ -161,7 +164,7 @@ const PCStudioPersonalSection = memo(
                 placeholder={contact.placeholder}
                 data-studio-field-id={`personal.${contact.key}`}
                 onChange={(event) => onChange(contact.key, event.target.value)}
-                onFocus={() => notifyFocus('personal', 'personal', `personal.${contact.key}`)}
+                onFocus={() => notifyFocus('personal', contact.id, `personal.${contact.key}`)}
                 aria-invalid={contact.id === 'email' && emailInvalid ? true : undefined}
                 aria-describedby={contact.id === 'email' && emailInvalid ? emailErrorId : undefined}
               />
@@ -170,23 +173,6 @@ const PCStudioPersonalSection = memo(
                   {t('editor.pcStudio.emailInvalid')}
                 </span>
               )}
-            </label>
-          ))}
-
-          {extras.slice(0, 1).map((extra) => (
-            <label className={styles.field} key={extra.id}>
-              <span>{extra.label || t('modules.personal.extras.value.label')}</span>
-              <input
-                className={inputClass}
-                type="text"
-                value={extra.value || ''}
-                placeholder={t('modules.personal.extras.value.placeholder')}
-                data-studio-field-id={`personal.extras.${extra.id}.value`}
-                onChange={(event) => onExtraChange(extra.id, 'value', event.target.value)}
-                onFocus={() =>
-                  notifyFocus('personal', extra.id, `personal.extras.${extra.id}.value`)
-                }
-              />
             </label>
           ))}
         </div>
@@ -202,7 +188,7 @@ const PCStudioPersonalSection = memo(
           <textarea
             id={summaryId}
             className={textareaClass}
-            value={personal.summary}
+            value={personal.summary ?? ''}
             placeholder={t('modules.personal.fields.summary.placeholder')}
             data-studio-field-id="personal.summary"
             onChange={(event) => onChange('summary', event.target.value)}
@@ -234,6 +220,7 @@ const PCStudioPersonalSection = memo(
               <div className={styles.photoEditor}>
                 <PhotoUpload
                   value={personal.photo}
+                  candidateName={personal.fullName}
                   onChange={(value) => onChange('photo', value)}
                   onFocus={() => notifyFocus('personal', 'personal', 'personal.photo')}
                   size={96}
@@ -291,17 +278,17 @@ const PCStudioPersonalSection = memo(
                 {contactFields.map((contact) => (
                   <label className={styles.field} key={`${contact.id}-label`}>
                     <span>
-                      {t('modules.personal.extras.label.label')} · {contact.value}
+                      {t('modules.personal.extras.label.label')} · {contact.defaultLabel}
                     </span>
                     <input
                       className={inputClass}
                       type="text"
                       value={personal[contact.labelKey] || ''}
-                      placeholder={contact.label}
+                      placeholder={contact.defaultLabel}
                       data-studio-field-id={`personal.${contact.labelKey}`}
                       onChange={(event) => onChange(contact.labelKey, event.target.value)}
                       onFocus={() =>
-                        notifyFocus('personal', 'personal', `personal.${contact.labelKey}`)
+                        notifyFocus('personal', contact.id, `personal.${contact.labelKey}`)
                       }
                     />
                   </label>
@@ -313,9 +300,9 @@ const PCStudioPersonalSection = memo(
                   {t('modules.personal.extras.add')}
                 </button>
               </div>
-              {extras.length > 1 ? (
+              {extras.length > 0 ? (
                 <div className={styles.extraGrid}>
-                  {extras.slice(1).map((extra) => (
+                  {extras.map((extra) => (
                     <div className={styles.extraItem} key={extra.id}>
                       <label className={labelClass}>
                         <span className={labelTextClass}>
@@ -329,7 +316,11 @@ const PCStudioPersonalSection = memo(
                           data-studio-field-id={`personal.extras.${extra.id}.label`}
                           onChange={(event) => onExtraChange(extra.id, 'label', event.target.value)}
                           onFocus={() =>
-                            notifyFocus('personal', extra.id, `personal.extras.${extra.id}.label`)
+                            notifyFocus(
+                              'personal',
+                              `extra-${extra.id}`,
+                              `personal.extras.${extra.id}.label`,
+                            )
                           }
                         />
                       </label>
@@ -345,7 +336,11 @@ const PCStudioPersonalSection = memo(
                           data-studio-field-id={`personal.extras.${extra.id}.value`}
                           onChange={(event) => onExtraChange(extra.id, 'value', event.target.value)}
                           onFocus={() =>
-                            notifyFocus('personal', extra.id, `personal.extras.${extra.id}.value`)
+                            notifyFocus(
+                              'personal',
+                              `extra-${extra.id}`,
+                              `personal.extras.${extra.id}.value`,
+                            )
                           }
                         />
                       </label>

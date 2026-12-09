@@ -12,6 +12,7 @@ type SectionContainerProps = {
   variant: VariantConfig;
   accentStyle?: CSSProperties;
   headingStyle?: CSSProperties;
+  className?: string;
 };
 
 export const SectionContainer = ({
@@ -22,6 +23,7 @@ export const SectionContainer = ({
   variant,
   accentStyle,
   headingStyle,
+  className,
 }: SectionContainerProps) => {
   const handleRef = (node: HTMLElement | null) => {
     if (registerSectionRef) {
@@ -30,14 +32,20 @@ export const SectionContainer = ({
   };
 
   return (
-    <section ref={handleRef} className="space-y-4">
-      <div className="flex items-center gap-3">
-        <span className={cn('h-2 w-8 rounded-full', variant.accentBar)} style={accentStyle} />
-        <h3 className={cn('text-lg font-semibold', variant.sectionHeading)} style={headingStyle}>
+    <section ref={handleRef} className={cn('min-w-0 space-y-4', className)}>
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          className={cn('h-2 w-8 shrink-0 rounded-full', variant.accentBar)}
+          style={accentStyle}
+        />
+        <h3
+          className={cn('min-w-0 text-lg font-semibold break-words', variant.sectionHeading)}
+          style={headingStyle}
+        >
           {title}
         </h3>
       </div>
-      <div className="space-y-3">{children}</div>
+      <div className="min-w-0 space-y-3">{children}</div>
     </section>
   );
 };

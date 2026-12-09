@@ -1,19 +1,27 @@
 /* eslint-disable tailwindcss/no-custom-classname -- PC Studio uses scoped CSS classes defined in pc-studio.css. */
 import './pc-studio.css';
 
-import type { ActiveSectionKey, ResumeCustomSectionMode } from '@entities/resume';
+import {
+  type ActiveSectionKey,
+  type ResumeCustomSectionMode,
+  useResumeHistory,
+} from '@entities/resume';
+import type { ResumeTemplate } from '@entities/template';
 import { useUISelector } from '@entities/ui';
 import { useAIProviderClient } from '@features/ai-provider-settings';
 import {
   AIResumeInterviewProvider,
   useAIResumeInterviewLauncher,
 } from '@features/ai-resume-interview';
+import { resolveTemplateCopy, WorkspaceStorageBanner } from '@features/editor-shell';
+import { ResumePreview } from '@features/resume-preview';
 import { useMediaQuery } from '@shared/hooks';
 import { useI18n } from '@shared/i18n';
+import { useAppFeedback } from '@shared/ui/feedback';
 import { StudioIcon } from '@shared/ui/icons';
 import { LazyChunkBoundary } from '@shared/ui/LazyChunkBoundary';
 import { FocusedModulesPanel } from '@widgets/modules-panel';
-import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useLocalSaveStatus } from '../../model/pc-studio/useLocalSaveStatus';
 import { usePCStudioController } from '../../model/pc-studio/usePCStudioController';
@@ -36,6 +44,13 @@ type PCStudioWorkspaceProps = {
   onTrackInterviewTrigger: (trigger: HTMLButtonElement) => void;
 };
 
+const isEditableTarget = (target: EventTarget | null): boolean => {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tagName = target.tagName;
+  return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT';
+};
+
 const PCStudioWorkspace = ({
   aiConfigured,
   onOpenProviderSettings,
@@ -44,7 +59,9 @@ const PCStudioWorkspace = ({
   const editor = useEditorPageController();
   const studio = usePCStudioController(editor);
   const saveStatus = useLocalSaveStatus();
-  const { t } = useI18n();
+  const { canUndo, canRedo, undoResume, redoResume } = useResumeHistory();
+  const { t, locale, setLocale } = useI18n();
+  const { showSuccess } = useAppFeedback();
   const interviewLauncher = useAIResumeInterviewLauncher();
   const isCompact = useMediaQuery('(max-width: 1199px)');
   const templateTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -59,12 +76,25 @@ const PCStudioWorkspace = ({
   const currentTemplateId = useUISelector((state) => state.templateId);
   const setTemplateManagerOpen = studio.setTemplateOpen;
   const resumeName = studio.resume.personal.fullName?.trim() || t('modules.personal.title');
+  const isCurrentBuiltIn = studio.templatePanel.baseTemplates.some(
+    (template) => template.id === currentTemplateId,
+  );
   const registeredTemplates = [
     ...studio.templatePanel.baseTemplates,
     ...studio.templatePanel.customTemplates,
   ];
   const currentTemplate = registeredTemplates.find((template) => template.id === currentTemplateId);
-  const currentTemplateName = currentTemplate?.name ?? t('template.gallery.missingTemplate');
+  const currentTemplateName = currentTemplate
+    ? resolveTemplateCopy(currentTemplate, !isCurrentBuiltIn, t).name
+    : t('template.gallery.missingTemplate');
+  const activeTemplateIsBuiltIn = studio.templatePanel.baseTemplates.some(
+    (template) => template.id === studio.templatePanel.activeTemplate.id,
+  );
+  const activeTemplateLocalizedName = resolveTemplateCopy(
+    studio.templatePanel.activeTemplate,
+    !activeTemplateIsBuiltIn,
+    t,
+  ).name;
   const moduleLabel = studio.moduleTitle(studio.activeModule);
   const isPersonalModule = studio.activeModule === 'personal';
   const isActiveModuleIncluded =
@@ -76,7 +106,49 @@ const PCStudioWorkspace = ({
   const showPreview =
     studio.previewFocus || (!studio.aiOpen && (!isCompact || studio.compactMode === 'preview'));
 
+  useEffect(() => {
+    const handleGlobalHistoryKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (isEditableTarget(event.target)) return;
+
+      const key = event.key.toLowerCase();
+      if (key === 'z' && !event.shiftKey) {
+        if (!canUndo) return;
+        event.preventDefault();
+        undoResume();
+      } else if ((key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey && !event.metaKey)) {
+        if (!canRedo) return;
+        event.preventDefault();
+        redoResume();
+      }
+    };
+
+    document.addEventListener('keydown', handleGlobalHistoryKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleGlobalHistoryKeyDown);
+    };
+  }, [canRedo, canUndo, redoResume, undoResume]);
+
+  const handleToggleLocale = useCallback(() => {
+    setLocale(locale === 'en' ? 'zh-CN' : 'en');
+  }, [locale, setLocale]);
+
+  const handleApplyTemplate = useCallback(
+    (template: ResumeTemplate) => {
+      const isCustom = studio.templatePanel.customTemplates.some((item) => item.id === template.id);
+      const localized = resolveTemplateCopy(template, isCustom, t);
+      studio.templatePanel.handleTemplateStyleChange(template);
+      showSuccess(t('template.gallery.templateApplied', { name: localized.name }));
+    },
+    [showSuccess, studio.templatePanel, t],
+  );
+
   const handleTogglePreview = useCallback(() => {
+    if (templateCenterOpen) {
+      setTemplateCenterOpen(false);
+      setTemplateManagerOpen(false);
+    }
     if (studio.previewFocus) {
       studio.exitPreviewFocus();
       return;
@@ -91,15 +163,21 @@ const PCStudioWorkspace = ({
       return;
     }
     studio.enterPreviewFocus();
-  }, [isCompact, studio]);
+  }, [isCompact, setTemplateManagerOpen, studio, templateCenterOpen]);
 
   const handleToggleAI = useCallback(() => {
+    if (templateCenterOpen) {
+      setTemplateCenterOpen(false);
+      setTemplateManagerOpen(false);
+      studio.openAI();
+      return;
+    }
     if (studio.aiOpen) {
       studio.closeAI();
     } else {
       studio.openAI();
     }
-  }, [studio]);
+  }, [setTemplateManagerOpen, studio, templateCenterOpen]);
 
   const handleReturnToPreview = useCallback(() => {
     studio.closeAI(true);
@@ -196,6 +274,14 @@ const PCStudioWorkspace = ({
         templateCenterOpen={templateCenterOpen}
         theme={studio.panelState.theme}
         templateButtonRef={templateTriggerRef}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={undoResume}
+        onRedo={redoResume}
+        onImport={studio.ioActions.handleImport}
+        onLoadSample={studio.templatePanel.handleResetSample}
+        onClear={studio.ioActions.handleClear}
+        onToggleLocale={handleToggleLocale}
         onOpenTemplates={() => setTemplateCenterOpen(true)}
         onToggleAI={handleToggleAI}
         onTogglePreview={handleTogglePreview}
@@ -208,6 +294,8 @@ const PCStudioWorkspace = ({
           globalThis.location.assign('/classic');
         }}
       />
+
+      <WorkspaceStorageBanner />
 
       <main
         className="pc-workspace-grid"
@@ -227,6 +315,7 @@ const PCStudioWorkspace = ({
             aiConfigured={aiConfigured}
             onSelect={studio.selectModule}
             onToggleSection={handleSectionToggle}
+            onMoveSection={studio.moveSection}
             onAddCustomModule={handleOpenCreateCustomModule}
             onDeleteCustomModule={studio.removeCustomSection}
             onOpenAIInterview={handleOpenAIInterview}
@@ -288,13 +377,13 @@ const PCStudioWorkspace = ({
         {showPreview && (
           <ResumePreviewPane
             visible
-            resume={studio.resume}
-            activeSections={studio.activeSections}
+            resume={studio.deferredResume}
+            activeSections={studio.deferredActiveSections}
             registerSectionRef={studio.registerPreviewRef}
             templateStyle={studio.templatePanel.activeTemplate.previewStyle}
             accentColor={studio.templatePanel.activeTemplate.accentColor}
             theme={studio.templatePanel.activeTemplate.theme}
-            title={studio.templatePanel.activeTemplate.name}
+            title={activeTemplateLocalizedName}
             onFocusPreview={studio.previewFocus ? undefined : () => studio.enterPreviewFocus()}
             onReturnToEdit={studio.previewFocus ? studio.exitPreviewFocus : undefined}
           />
@@ -313,6 +402,18 @@ const PCStudioWorkspace = ({
         )}
       </main>
 
+      {(!showPreview || templateCenterOpen) && (
+        <div className="pc-print-fallback" aria-hidden="true">
+          <ResumePreview
+            resume={studio.resume}
+            activeSections={studio.activeSections}
+            templateStyle={studio.templatePanel.activeTemplate.previewStyle}
+            accentColor={studio.templatePanel.activeTemplate.accentColor}
+            theme={studio.templatePanel.activeTemplate.theme}
+          />
+        </div>
+      )}
+
       {templateCenterOpen && (
         <TemplateCenterPage
           builtInTemplates={studio.templatePanel.baseTemplates}
@@ -320,9 +421,10 @@ const PCStudioWorkspace = ({
           resume={studio.resume}
           activeSections={studio.activeSections}
           currentTemplateId={currentTemplateId}
-          displayedFallbackTemplateName={studio.templatePanel.activeTemplate.name}
+          displayedFallbackTemplateName={activeTemplateLocalizedName}
           onBackToWorkspace={handleBackToWorkspace}
           onManageTemplates={handleOpenTemplateManager}
+          onApplyTemplate={handleApplyTemplate}
         />
       )}
 
@@ -425,12 +527,17 @@ const PCStudioPage = () => {
       {providerSettingsLoadFailed && (
         <div className="pc-studio-provider-error" role="alert">
           <p>{t('common.featureFailedLoad')}</p>
-          <button
-            type="button"
-            onClick={() => void openProviderSettings(providerSettingsTriggerRef.current)}
-          >
-            {t('common.reloadPage')}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void openProviderSettings(providerSettingsTriggerRef.current)}
+            >
+              {t('common.retry')}
+            </button>
+            <button type="button" onClick={() => setProviderSettingsLoadFailed(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
         </div>
       )}
 

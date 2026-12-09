@@ -38,24 +38,27 @@ export const ExperienceSection = ({
               key={exp.id}
               ref={setSectionRef('experience', exp.id)}
               className={cn(
-                'rounded-2xl border border-transparent px-4 py-4 text-sm shadow-xs transition hover:-translate-y-0.5',
+                'min-w-0 rounded-2xl border border-transparent px-4 py-4 text-sm shadow-xs transition hover:-translate-y-0.5 print:shadow-none',
                 variant.card,
               )}
               style={themeStyles.card}
             >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-center print:justify-between">
+                <div className="min-w-0">
                   <h4
-                    className={cn('text-base font-semibold', variant.heading)}
+                    className={cn('text-base font-semibold break-words', variant.heading)}
                     style={themeStyles.heading}
                   >
                     {exp.company || t('preview.placeholders.company')}
                   </h4>
-                  <p className={cn('text-sm', variant.metaValue)} style={themeStyles.text}>
+                  <p
+                    className={cn('text-sm break-words', variant.metaValue)}
+                    style={themeStyles.text}
+                  >
                     {exp.role || t('preview.placeholders.role')}
                   </p>
                 </div>
-                <div className="flex flex-col items-end gap-1 text-xs uppercase tracking-[0.28em] sm:text-right">
+                <div className="flex shrink-0 flex-col items-start gap-1 text-xs tracking-[0.28em] uppercase sm:items-end sm:text-right print:items-end print:text-right">
                   <span className={cn(variant.timelineMeta)} style={themeStyles.muted}>
                     {[exp.startDate, exp.endDate].filter(Boolean).join(' – ') ||
                       t('preview.placeholders.date')}
@@ -73,7 +76,11 @@ export const ExperienceSection = ({
                   style={themeStyles.text}
                 >
                   {highlights.map((item, index) => (
-                    <li key={index} className="flex gap-2">
+                    <li
+                      key={`${index}-${item}`}
+                      data-print-avoid-break="true"
+                      className="flex min-w-0 gap-2"
+                    >
                       <span
                         className={cn(
                           'mt-[0.4rem] h-1.5 w-1.5 shrink-0 rounded-full',
@@ -81,7 +88,7 @@ export const ExperienceSection = ({
                         )}
                         style={accentBulletStyle}
                       />
-                      <span className="flex-1 break-words">{item}</span>
+                      <span className="min-w-0 flex-1 break-words">{item}</span>
                     </li>
                   ))}
                 </ul>

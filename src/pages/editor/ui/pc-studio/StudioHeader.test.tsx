@@ -145,4 +145,73 @@ describe('StudioHeader save status', () => {
       expect(details.open).toBe(false);
     }
   });
+
+  it('wires undo/redo, workspace data menu actions, locale toggle, and closes menus on outside click', () => {
+    localStorage.setItem(LOCALE_KEY, 'en');
+    const onUndo = vi.fn();
+    const onRedo = vi.fn();
+    const onImport = vi.fn();
+    const onLoadSample = vi.fn();
+    const onClear = vi.fn();
+    const onToggleLocale = vi.fn();
+
+    render(
+      <I18nProvider>
+        <StudioHeader
+          saveStatus="saved"
+          resumeName="Fictional Resume"
+          templateName="Modern Blue"
+          aiOpen={false}
+          previewActive={false}
+          templateCenterOpen={false}
+          theme="light"
+          templateButtonRef={createRef<HTMLButtonElement>()}
+          canUndo
+          canRedo={false}
+          onUndo={onUndo}
+          onRedo={onRedo}
+          onImport={onImport}
+          onLoadSample={onLoadSample}
+          onClear={onClear}
+          onToggleLocale={onToggleLocale}
+          onOpenTemplates={vi.fn()}
+          onToggleAI={vi.fn()}
+          onTogglePreview={vi.fn()}
+          onToggleTheme={vi.fn()}
+          onExportJson={vi.fn()}
+          onExportWorkspaceJson={vi.fn()}
+          onExportMarkdown={vi.fn()}
+          onPrint={vi.fn()}
+          onExit={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    const undoButton = screen.getByTestId<HTMLButtonElement>('pc-undo-button');
+    const redoButton = screen.getByTestId<HTMLButtonElement>('pc-redo-button');
+    expect(undoButton.disabled).toBe(false);
+    expect(redoButton.disabled).toBe(true);
+    fireEvent.click(undoButton);
+    expect(onUndo).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('pc-locale-toggle'));
+    expect(onToggleLocale).toHaveBeenCalledTimes(1);
+
+    const dataDetails = document.querySelector<HTMLDetailsElement>('.pc-data-menu details');
+    if (!dataDetails) throw new Error('Data menu disclosure missing');
+    dataDetails.open = true;
+    fireEvent.click(screen.getByTestId('pc-load-sample-action'));
+    expect(onLoadSample).toHaveBeenCalledTimes(1);
+    expect(dataDetails.open).toBe(false);
+
+    dataDetails.open = true;
+    fireEvent.click(screen.getByTestId('pc-clear-resume-action'));
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(dataDetails.open).toBe(false);
+
+    dataDetails.open = true;
+    fireEvent.mouseDown(document.body);
+    expect(dataDetails.open).toBe(false);
+    expect(screen.getByTestId('pc-import-input')).toBeTruthy();
+  });
 });

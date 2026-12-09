@@ -31,49 +31,56 @@ export const SocialsSection = ({
       variant={variant}
       headingStyle={themeStyles.heading}
     >
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {socials.map((social) => (
-          <li
-            key={social.id}
-            ref={setSectionRef('socials', social.id)}
-            className={cn(
-              'rounded-2xl border border-transparent px-4 py-3 text-sm shadow-xs transition hover:-translate-y-0.5',
-              variant.card,
-              variant.link,
-            )}
-            style={themeStyles.card}
-          >
-            <p className={cn('font-semibold', variant.heading)} style={themeStyles.heading}>
-              {social.label || social.url || t('preview.sections.socials')}
-            </p>
-            {social.url && (
-              <>
-                {normalizeExternalUrl(social.url) ? (
+      <ul className="grid gap-3 sm:grid-cols-2 print:grid-cols-2">
+        {socials.map((social) => {
+          const safeUrl = normalizeExternalUrl(social.url);
+
+          return (
+            <li
+              key={social.id}
+              ref={setSectionRef('socials', social.id)}
+              data-print-avoid-break="true"
+              className={cn(
+                'min-w-0 rounded-2xl border border-transparent px-4 py-3 text-sm shadow-xs transition hover:-translate-y-0.5 print:shadow-none',
+                variant.card,
+                variant.link,
+              )}
+              style={themeStyles.card}
+            >
+              <p
+                className={cn('font-semibold break-words', variant.heading)}
+                style={themeStyles.heading}
+              >
+                {social.label || social.url || t('preview.sections.socials')}
+              </p>
+              {social.url &&
+                (safeUrl ? (
                   <a
-                    href={normalizeExternalUrl(social.url)}
+                    href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(
-                      'mt-1 block truncate text-xs underline underline-offset-4 print:hidden',
+                      'mt-1 block truncate text-xs underline underline-offset-4 print:overflow-visible print:break-all print:text-clip print:whitespace-normal',
                       variant.link,
                     )}
                     style={themeStyles.link}
                   >
-                    {normalizeExternalUrl(social.url)}
+                    {safeUrl}
                   </a>
                 ) : (
-                  <span className="mt-1 block truncate text-xs print:hidden">{social.url}</span>
-                )}
-                <span
-                  className={cn('mt-1 hidden break-words text-xs print:block', variant.metaValue)}
-                  style={themeStyles.text}
-                >
-                  {social.url}
-                </span>
-              </>
-            )}
-          </li>
-        ))}
+                  <span
+                    className={cn(
+                      'mt-1 block truncate text-xs print:overflow-visible print:break-all print:text-clip print:whitespace-normal',
+                      variant.metaValue,
+                    )}
+                    style={themeStyles.text}
+                  >
+                    {social.url}
+                  </span>
+                ))}
+            </li>
+          );
+        })}
       </ul>
     </SectionContainer>
   );

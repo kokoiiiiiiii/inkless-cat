@@ -5,7 +5,7 @@ import type { AppError } from '@shared/lib/errors';
 import { isErr, type Result } from '@shared/lib/result';
 import { isBrowser } from '@shared/lib/storage';
 import { useAppFeedback } from '@shared/ui/feedback';
-import { type Dispatch, type SetStateAction, useCallback } from 'react';
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } from 'react';
 
 import { useDestructiveAction } from './useDestructiveAction';
 
@@ -18,8 +18,8 @@ type UseEditorIoActionsOptions = {
   exportJson: () => Result<void, AppError>;
   exportWorkspaceJson: () => Result<void, AppError>;
   exportMarkdown: () => Result<void, AppError>;
-  isLargeScreen: boolean;
-  setMobileView: Dispatch<SetStateAction<'editor' | 'preview'>>;
+  isLargeScreen?: boolean;
+  setMobileView?: Dispatch<SetStateAction<'editor' | 'preview'>>;
 };
 
 export const useEditorIoActions = ({
@@ -29,12 +29,25 @@ export const useEditorIoActions = ({
   exportJson,
   exportWorkspaceJson,
   exportMarkdown,
-  isLargeScreen,
-  setMobileView,
 }: UseEditorIoActionsOptions) => {
   const { t } = useI18n();
-  const { showError, showInfo, showSuccess } = useAppFeedback();
+  const { showError, showSuccess } = useAppFeedback();
   const runDestructiveAction = useDestructiveAction();
+  const printFrameRef = useRef<number | null>(null);
+  const printTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearScheduledPrint = useCallback(() => {
+    if (printFrameRef.current !== null) {
+      globalThis.cancelAnimationFrame(printFrameRef.current);
+      printFrameRef.current = null;
+    }
+    if (printTimeoutRef.current !== null) {
+      globalThis.clearTimeout(printTimeoutRef.current);
+      printTimeoutRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearScheduledPrint, [clearScheduledPrint]);
 
   const handleClear = useCallback(() => {
     runDestructiveAction(t('common.confirmations.clearResume'), () => {
@@ -95,28 +108,26 @@ export const useEditorIoActions = ({
     showSuccess(t('common.feedback.exportMarkdownSuccess'));
   }, [exportMarkdown, showError, showSuccess, t]);
 
-  const handlePrint = useCallback(() => {
+  const executePrint = useCallback(() => {
     try {
-      if (!isBrowser) return;
-      if (!isLargeScreen) {
-        setMobileView('preview');
-        globalThis.requestAnimationFrame(() => {
-          globalThis.setTimeout(() => {
-            globalThis.print();
-          }, 120);
-        });
-        showInfo(t('common.feedback.printStarted'));
-        return;
-      }
       globalThis.print();
     } catch (error) {
       showError({
         code: 'PRINT_FAILED',
-        message: 'Failed to print the resume.',
+        message: t('common.errors.printFailed'),
         cause: error,
       });
     }
-  }, [isLargeScreen, setMobileView, showError, showInfo, t]);
+  }, [showError, t]);
+
+  const handlePrint = useCallback(() => {
+    if (!isBrowser) return;
+    clearScheduledPrint();
+    // Both Classic EditorPreviewPane (`hidden print:block`) and V3 PCStudioPage (`.pc-print-fallback`)
+    // keep a printable ResumePreview mounted in DOM, so invoke print synchronously inside the
+    // click gesture without breaking Safari/WebKit user-activation or mutating mobile tab state.
+    executePrint();
+  }, [clearScheduledPrint, executePrint]);
 
   return {
     handleClear,

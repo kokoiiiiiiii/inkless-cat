@@ -1,8 +1,9 @@
 /* eslint-disable tailwindcss/no-custom-classname -- PC Studio uses scoped CSS classes defined in pc-studio.css. */
+import { useResumeImportDialog } from '@features/editor-shell';
 import { useI18n } from '@shared/i18n';
 import { BrandLogo } from '@shared/ui/brand';
 import { StudioIcon } from '@shared/ui/icons';
-import type { KeyboardEvent, RefObject } from 'react';
+import { type KeyboardEvent, type RefObject, useCallback, useEffect, useRef } from 'react';
 
 import type { LocalSaveStatus } from '../../model/pc-studio/useLocalSaveStatus';
 
@@ -15,6 +16,14 @@ type StudioHeaderProps = {
   templateCenterOpen: boolean;
   theme: 'light' | 'dark';
   templateButtonRef: RefObject<HTMLButtonElement | null>;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onImport?: (content: string) => void;
+  onLoadSample?: () => void;
+  onClear?: () => void;
+  onToggleLocale?: () => void;
   onOpenTemplates: () => void;
   onToggleAI: () => void;
   onTogglePreview: () => void;
@@ -61,6 +70,14 @@ const StudioHeader = ({
   templateCenterOpen,
   theme,
   templateButtonRef,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
+  onImport,
+  onLoadSample,
+  onClear,
+  onToggleLocale,
   onOpenTemplates,
   onToggleAI,
   onTogglePreview,
@@ -72,13 +89,48 @@ const StudioHeader = ({
   onExit,
 }: StudioHeaderProps) => {
   const { t } = useI18n();
+  const exportDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  const dataDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  const handleImportCallback = useCallback(
+    (content: string) => {
+      onImport?.(content);
+    },
+    [onImport],
+  );
+  const {
+    inputRef: importInputRef,
+    openPicker: openImportPicker,
+    handleFileChange: handleImportFileChange,
+  } = useResumeImportDialog(handleImportCallback);
+
+  useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (exportDetailsRef.current?.open && !exportDetailsRef.current.contains(target)) {
+        exportDetailsRef.current.open = false;
+      }
+      if (dataDetailsRef.current?.open && !dataDetailsRef.current.contains(target)) {
+        dataDetailsRef.current.open = false;
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, []);
+
   const menuLabels = [
     ['JSON', onExportJson],
     [t('topbar.exportWorkspace'), onExportWorkspaceJson],
     [t('topbar.exportMarkdown'), onExportMarkdown],
     [t('topbar.print'), onPrint],
   ] as const;
-  const handleExportMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+
+  const hasDataMenu = Boolean(onImport || onLoadSample || onClear);
+
+  const handleDetailsKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const details = event.currentTarget.closest('details');
     if (event.key !== 'Escape' || !details?.open) return;
     details.open = false;
@@ -86,6 +138,11 @@ const StudioHeader = ({
     event.preventDefault();
     event.stopPropagation();
   };
+
+  const previewButtonLabel = previewActive
+    ? t('editor.pcStudio.edit')
+    : t('editor.pcStudio.preview');
+  const historyWired = Boolean(onUndo || onRedo);
 
   return (
     <header className="pc-studio-header">
@@ -115,6 +172,7 @@ const StudioHeader = ({
           type="button"
           aria-expanded={templateCenterOpen}
           aria-controls="pc-template-center"
+          title={t('editor.pcStudio.template')}
           onClick={onOpenTemplates}
         >
           <StudioIcon name="layout-grid" size={15} />
@@ -125,6 +183,7 @@ const StudioHeader = ({
           type="button"
           onClick={onToggleAI}
           aria-expanded={aiOpen}
+          title={t('editor.pcStudio.ai')}
         >
           <StudioIcon name="sparkles" size={15} />
           <span>{t('editor.pcStudio.ai')}</span>
@@ -134,33 +193,50 @@ const StudioHeader = ({
           type="button"
           onClick={onTogglePreview}
           aria-pressed={previewActive}
+          title={previewButtonLabel}
         >
           <StudioIcon name={previewActive ? 'edit' : 'eye'} size={15} />
-          <span>{previewActive ? t('editor.pcStudio.edit') : t('editor.pcStudio.preview')}</span>
+          <span>{previewButtonLabel}</span>
         </button>
-        <div className="pc-history-controls" aria-label={t('editor.pcStudio.workspace')}>
+        <div className="pc-history-controls" aria-label={t('editor.pcStudio.historyControls')}>
           <button
             className={iconButtonClass}
             type="button"
-            disabled
-            title={t('editor.pcStudio.unavailable')}
-            aria-label={`${t('editor.pcStudio.undo')} · ${t('editor.pcStudio.unavailable')}`}
+            data-testid="pc-undo-button"
+            disabled={!historyWired || !canUndo}
+            onClick={() => onUndo?.()}
+            title={historyWired ? t('editor.pcStudio.undo') : t('editor.pcStudio.unavailable')}
+            aria-label={
+              historyWired
+                ? t('editor.pcStudio.undo')
+                : `${t('editor.pcStudio.undo')} · ${t('editor.pcStudio.unavailable')}`
+            }
           >
             <StudioIcon name="undo" size={15} />
           </button>
           <button
             className={iconButtonClass}
             type="button"
-            disabled
-            title={t('editor.pcStudio.unavailable')}
-            aria-label={`${t('editor.pcStudio.redo')} · ${t('editor.pcStudio.unavailable')}`}
+            data-testid="pc-redo-button"
+            disabled={!historyWired || !canRedo}
+            onClick={() => onRedo?.()}
+            title={historyWired ? t('editor.pcStudio.redo') : t('editor.pcStudio.unavailable')}
+            aria-label={
+              historyWired
+                ? t('editor.pcStudio.redo')
+                : `${t('editor.pcStudio.redo')} · ${t('editor.pcStudio.unavailable')}`
+            }
           >
             <StudioIcon name="redo" size={15} />
           </button>
         </div>
         <div className="pc-export-menu">
-          <details>
-            <summary className="pc-header-button pc-header-button--primary">
+          <details ref={exportDetailsRef}>
+            <summary
+              className="pc-header-button pc-header-button--primary"
+              title={t('editor.pcStudio.export')}
+              onKeyDown={handleDetailsKeyDown}
+            >
               <StudioIcon name="download" size={15} />
               <span>{t('editor.pcStudio.export')}</span>
             </summary>
@@ -168,7 +244,7 @@ const StudioHeader = ({
               className="pc-export-options"
               role="menu"
               tabIndex={-1}
-              onKeyDown={handleExportMenuKeyDown}
+              onKeyDown={handleDetailsKeyDown}
             >
               {menuLabels.map(([label, action]) => (
                 <button
@@ -186,6 +262,102 @@ const StudioHeader = ({
             </div>
           </details>
         </div>
+        {hasDataMenu && (
+          <div className="pc-data-menu" data-testid="pc-data-menu">
+            <details ref={dataDetailsRef}>
+              <summary
+                className="pc-header-button pc-header-button--quiet pc-data-menu-trigger"
+                aria-label={t('editor.pcStudio.dataMenu')}
+                title={t('editor.pcStudio.dataMenu')}
+                onKeyDown={handleDetailsKeyDown}
+              >
+                <StudioIcon name="menu" size={15} />
+                <span>{t('editor.pcStudio.more')}</span>
+              </summary>
+              <div
+                className="pc-export-options pc-data-options"
+                role="menu"
+                tabIndex={-1}
+                onKeyDown={handleDetailsKeyDown}
+              >
+                {onImport && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="pc-import-action"
+                    onClick={(event) => {
+                      event.currentTarget.closest('details')?.removeAttribute('open');
+                      openImportPicker();
+                    }}
+                  >
+                    {t('editor.pcStudio.importData')}
+                  </button>
+                )}
+                {onLoadSample && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="pc-load-sample-action"
+                    onClick={(event) => {
+                      onLoadSample();
+                      event.currentTarget.closest('details')?.removeAttribute('open');
+                    }}
+                  >
+                    {t('editor.pcStudio.loadSample')}
+                  </button>
+                )}
+                {onClear && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="is-danger"
+                    data-testid="pc-clear-resume-action"
+                    onClick={(event) => {
+                      onClear();
+                      event.currentTarget.closest('details')?.removeAttribute('open');
+                    }}
+                  >
+                    {t('editor.pcStudio.clearResume')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="pc-menu-classic-action"
+                  onClick={(event) => {
+                    event.currentTarget.closest('details')?.removeAttribute('open');
+                    onExit();
+                  }}
+                >
+                  {t('editor.pcStudio.switchToClassic')}
+                </button>
+              </div>
+            </details>
+            {onImport && (
+              <input
+                ref={importInputRef}
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                data-testid="pc-import-input"
+                onChange={handleImportFileChange}
+              />
+            )}
+          </div>
+        )}
+        {onToggleLocale && (
+          <button
+            className="pc-header-button pc-header-button--quiet pc-locale-toggle"
+            type="button"
+            data-testid="pc-locale-toggle"
+            onClick={onToggleLocale}
+            aria-label={t('editor.pcStudio.language')}
+            title={t('editor.pcStudio.language')}
+          >
+            <StudioIcon name="globe" size={14} />
+            <span>{t('topbar.toggleLang')}</span>
+          </button>
+        )}
         <button
           className="pc-header-button pc-header-button--quiet pc-theme-toggle"
           type="button"
@@ -198,6 +370,7 @@ const StudioHeader = ({
         <button
           className="pc-header-button pc-header-button--quiet pc-exit-button"
           type="button"
+          title={t('editor.pcStudio.exit')}
           onClick={onExit}
         >
           <StudioIcon name="log-out" size={15} />

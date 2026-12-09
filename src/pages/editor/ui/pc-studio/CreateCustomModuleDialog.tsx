@@ -1,6 +1,7 @@
 /* eslint-disable tailwindcss/no-custom-classname -- PC Studio uses scoped CSS classes defined in pc-studio.css. */
 import type { ResumeCustomSectionMode } from '@entities/resume';
 import { useI18n } from '@shared/i18n';
+import { acquireBodyScrollLock } from '@shared/lib/scrollLock';
 import { StudioIcon, type StudioIconName } from '@shared/ui/icons';
 import {
   type FormEvent,
@@ -73,12 +74,22 @@ const CreateCustomModuleDialog = ({ open, onClose, onCreate }: CreateCustomModul
     setMode('list');
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScrollLock = acquireBodyScrollLock();
+    let isComposing = false;
     inputRef.current?.focus();
 
+    const handleCompositionStart = () => {
+      isComposing = true;
+    };
+    const handleCompositionEnd = () => {
+      isComposing = false;
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.isComposing && event.keyCode !== 229) {
+      if (event.key === 'Escape') {
+        if (isComposing || event.isComposing || event.keyCode === 229) {
+          return;
+        }
         event.preventDefault();
         onClose();
         return;
@@ -91,19 +102,31 @@ const CreateCustomModuleDialog = ({ open, onClose, onCreate }: CreateCustomModul
       const last = elements.at(-1);
       if (!first || !last) {
         event.preventDefault();
-      } else if (event.shiftKey && document.activeElement === first) {
+        return;
+      }
+      const activeElement = document.activeElement;
+      if (!activeElement || !dialog.contains(activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && activeElement === first) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && activeElement === last) {
         event.preventDefault();
         first.focus();
       }
     };
 
+    document.addEventListener('compositionstart', handleCompositionStart, true);
+    document.addEventListener('compositionend', handleCompositionEnd, true);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      document.removeEventListener('compositionstart', handleCompositionStart, true);
+      document.removeEventListener('compositionend', handleCompositionEnd, true);
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
     };
   }, [onClose, open]);
 

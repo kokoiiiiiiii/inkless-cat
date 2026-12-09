@@ -27,18 +27,19 @@ export const LanguagesSection = ({
       variant={variant}
       headingStyle={themeStyles.heading}
     >
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid gap-2 sm:grid-cols-2 print:grid-cols-2">
         {languages.map((language) => (
           <li
             key={language.id}
             ref={setSectionRef('languages', language.id)}
-            className={cn('flex flex-col gap-1 text-sm', variant.metaValue)}
+            data-print-avoid-break="true"
+            className={cn('flex min-w-0 flex-col gap-1 text-sm', variant.metaValue)}
             style={themeStyles.text}
           >
-            <span className="font-semibold">{language.name}</span>
+            <span className="font-semibold break-words">{language.name}</span>
             {language.level && (
               <span
-                className={cn('text-xs uppercase', variant.timelineMeta)}
+                className={cn('text-xs break-words uppercase', variant.timelineMeta)}
                 style={themeStyles.muted}
               >
                 {language.level}

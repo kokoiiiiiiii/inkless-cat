@@ -23,6 +23,7 @@ type WorkspaceSidebarProps = {
   aiConfigured?: boolean;
   onSelect: (key: StudioModuleKey) => void;
   onToggleSection: (key: string, included: boolean) => void;
+  onMoveSection?: (key: ActiveSectionKey, direction: 'up' | 'down') => void;
   onAddCustomModule?: (trigger: HTMLButtonElement) => void;
   onDeleteCustomModule?: (sectionId: string) => void;
   onOpenAIInterview?: (trigger: HTMLButtonElement) => void;
@@ -53,6 +54,7 @@ const WorkspaceSidebar = ({
   aiConfigured = false,
   onSelect,
   onToggleSection,
+  onMoveSection,
   onAddCustomModule,
   onDeleteCustomModule,
   onOpenAIInterview,
@@ -75,17 +77,8 @@ const WorkspaceSidebar = ({
     }
   }, [selectedModule, modules.length]);
 
-  const handleDeleteCustomModule = (sectionId: string, label: string) => {
-    const shouldRemove =
-      typeof globalThis === 'undefined' ||
-      globalThis.confirm(
-        t('modules.customSection.confirmDelete', {
-          name: label || t('modules.customSection.untitled'),
-        }),
-      );
-    if (shouldRemove) {
-      onDeleteCustomModule?.(sectionId);
-    }
+  const handleDeleteCustomModule = (sectionId: string) => {
+    onDeleteCustomModule?.(sectionId);
   };
 
   return (
@@ -105,7 +98,10 @@ const WorkspaceSidebar = ({
           const isPersonal = module.key === 'personal';
           const isCustom = isCustomSectionKey(module.key);
           const customId = extractCustomSectionId(module.key);
-          const included = isPersonal || activeSections.includes(module.key as ActiveSectionKey);
+          const activeIndex = isPersonal
+            ? -1
+            : activeSections.indexOf(module.key as ActiveSectionKey);
+          const included = isPersonal || activeIndex !== -1;
           const selected = module.key === selectedModule;
           return (
             <div
@@ -129,6 +125,32 @@ const WorkspaceSidebar = ({
               </button>
               {!isPersonal && (
                 <div className="pc-module-row-actions">
+                  {included && onMoveSection && activeSections.length > 1 && (
+                    <>
+                      <button
+                        className="pc-module-reorder"
+                        type="button"
+                        disabled={activeIndex <= 0}
+                        data-testid={`pc-module-move-up-${module.key}`}
+                        onClick={() => onMoveSection(module.key as ActiveSectionKey, 'up')}
+                        aria-label={`${t('editor.pcStudio.moveUp')} ${module.label}`}
+                        title={`${t('editor.pcStudio.moveUp')} ${module.label}`}
+                      >
+                        <StudioIcon name="arrow-up" size={12} />
+                      </button>
+                      <button
+                        className="pc-module-reorder"
+                        type="button"
+                        disabled={activeIndex >= activeSections.length - 1}
+                        data-testid={`pc-module-move-down-${module.key}`}
+                        onClick={() => onMoveSection(module.key as ActiveSectionKey, 'down')}
+                        aria-label={`${t('editor.pcStudio.moveDown')} ${module.label}`}
+                        title={`${t('editor.pcStudio.moveDown')} ${module.label}`}
+                      >
+                        <StudioIcon name="arrow-down" size={12} />
+                      </button>
+                    </>
+                  )}
                   <button
                     className={`pc-module-visibility ${included ? 'is-included' : ''}`}
                     type="button"
@@ -143,7 +165,7 @@ const WorkspaceSidebar = ({
                       className="pc-module-delete"
                       type="button"
                       data-testid={`pc-module-delete-${customId}`}
-                      onClick={() => handleDeleteCustomModule(customId, module.label)}
+                      onClick={() => handleDeleteCustomModule(customId)}
                       aria-label={`${t('editor.pcStudio.deleteCustomModule')} ${module.label}`}
                       title={`${t('editor.pcStudio.deleteCustomModule')} ${module.label}`}
                     >

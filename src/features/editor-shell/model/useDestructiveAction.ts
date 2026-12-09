@@ -103,16 +103,22 @@ const areSnapshotsEqual = (left: unknown, right: unknown): boolean => {
 };
 
 const clearUndoSnapshot = (resume: ResumeSnapshot, ui: UISnapshot) => {
-  useResumeStore.setState({
+  useResumeStore.setState((state) => ({
     resume: resume.resume,
     activeSections: resume.activeSections,
     hasResumeChanges: resume.hasResumeChanges,
-  });
-  useUIStore.setState({
+    workspaceGeneration: state.workspaceGeneration + 1,
+    workspaceRevision: state.workspaceRevision + 1,
+    personalSummaryRevision:
+      state.personalSummaryRevision +
+      Number(resume.resume.personal.summary !== state.resume.personal.summary),
+  }));
+  useUIStore.setState((state) => ({
     theme: ui.theme,
     templateId: ui.templateId,
     customTemplates: ui.customTemplates,
-  });
+    uiRevision: state.uiRevision + 1,
+  }));
   try {
     document.documentElement.classList.toggle('dark', ui.theme === 'dark');
     document.documentElement.dataset.theme = ui.theme;

@@ -24,6 +24,7 @@ export const resume = {
     value: 'Value',
     mode: 'Content Type',
     photo: 'Photo',
+    highlights: 'Highlights',
   },
   placeholders: {
     socials: {
@@ -49,6 +50,7 @@ export const resume = {
       name: 'Project Name',
       role: 'Role / Scope',
       summary: 'Briefly describe context, highlights, and outcomes',
+      highlights: 'One project highlight or outcome per line',
       link: 'https://project-link (optional)',
     },
     skills: {

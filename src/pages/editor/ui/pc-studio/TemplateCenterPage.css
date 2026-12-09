@@ -910,3 +910,195 @@
     transform: none;
   }
 }
+
+.pc-template-card__action-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pc-template-live-preview__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pc-template-center__button--primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+  box-shadow: none;
+}
+
+/* Dark mode support for TemplateCenterPage (UI-01) */
+.dark .pc-template-center {
+  color: #e8f0fc;
+}
+
+.dark .pc-template-center__eyebrow {
+  color: #8eb0ff;
+}
+
+.dark .pc-template-center__title,
+.dark .pc-template-group__title,
+.dark .pc-template-card__name,
+.dark .pc-template-detail__name,
+.dark .pc-template-live-preview__name,
+.dark .pc-template-center__no-results h2,
+.dark .pc-template-center__stale-detail h2 {
+  color: #f1f5ff;
+}
+
+.dark .pc-template-center__intro,
+.dark .pc-template-center__results-count,
+.dark .pc-template-group__count,
+.dark .pc-template-card__description,
+.dark .pc-template-card__source,
+.dark .pc-template-card__applied-status,
+.dark .pc-template-detail__description,
+.dark .pc-template-detail__illustration-note,
+.dark .pc-template-detail__figure figcaption,
+.dark .pc-template-detail__metadata dt,
+.dark .pc-template-center__empty-group,
+.dark .pc-template-center__no-results p,
+.dark .pc-template-center__stale-detail p {
+  color: #9db0cc;
+}
+
+.dark .pc-template-toolbar,
+.dark .pc-template-card,
+.dark .pc-template-detail,
+.dark .pc-template-center__no-results,
+.dark .pc-template-center__stale-detail,
+.dark .pc-template-center__empty-group {
+  border-color: #2d405c;
+  background: rgba(21, 33, 52, 0.9);
+  box-shadow: 0 12px 28px rgba(4, 10, 22, 0.35);
+}
+
+.dark .pc-template-card:hover {
+  border-color: #4f73c7;
+  background: rgba(26, 40, 62, 0.96);
+}
+
+.dark .pc-template-card__actions {
+  border-top-color: #2b3e59;
+}
+
+.dark .pc-template-card__thumbnail,
+.dark .pc-template-detail__illustration-card,
+.dark .pc-template-center__thumbnail-unavailable {
+  border-color: #2d405c;
+  background: #101b2c;
+  color: #9db0cc;
+}
+
+.dark .pc-template-search__label {
+  color: #c5d4ec;
+}
+
+.dark .pc-template-search__control {
+  border-color: #334866;
+  background: #101b2c;
+}
+
+.dark .pc-template-search__control input {
+  color: #eef4ff;
+}
+
+.dark .pc-template-search__control input::placeholder {
+  color: #7c91b0;
+}
+
+.dark .pc-template-search__icon,
+.dark .pc-template-search__clear {
+  color: #8fa5c6;
+}
+
+.dark .pc-template-filters {
+  border-color: #2d405c;
+  background: #101b2c;
+}
+
+.dark .pc-template-filter {
+  color: #b7c8e2;
+}
+
+.dark .pc-template-filter:hover {
+  color: #eef4ff;
+}
+
+.dark .pc-template-filter.is-active {
+  background: #253a5c;
+  color: #eef4ff;
+  box-shadow: 0 2px 8px rgba(4, 10, 22, 0.35);
+}
+
+.dark .pc-template-center__button--secondary {
+  border-color: #354b6b;
+  background: #1a2940;
+  color: #e2ecfb;
+}
+
+.dark .pc-template-center__button--secondary:hover:not(:disabled) {
+  border-color: #5b7fe0;
+  background: #223654;
+  color: #ffffff;
+}
+
+.dark .pc-template-card__current {
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.dark .pc-template-detail__status {
+  border-color: #324766;
+  background: #16243a;
+  color: #c9daf4;
+}
+
+.dark .pc-template-detail__metadata {
+  border-color: #2d405c;
+  background: #111d2f;
+}
+
+.dark .pc-template-detail__metadata > div + div {
+  border-top-color: #24354e;
+}
+
+.dark .pc-template-detail__metadata dd,
+.dark .pc-template-detail__metadata code,
+.dark .pc-template-center__stale-detail code {
+  color: #e6effd;
+}
+
+.dark .pc-template-live-preview__notice {
+  border-color: rgba(96, 165, 250, 0.35);
+  background: rgba(30, 58, 138, 0.3);
+  color: #dbeafe;
+}
+
+.dark .pc-template-live-preview__notice strong,
+.dark .pc-template-live-preview__notice p {
+  color: #dbeafe;
+}
+
+.dark .pc-template-center__missing-current,
+.dark .pc-template-detail__preview-warning {
+  border-color: rgba(251, 191, 36, 0.38);
+  background: rgba(120, 53, 15, 0.35);
+  color: #fde68a;
+}
+
+.dark .pc-template-center__missing-current strong,
+.dark .pc-template-center__missing-current p {
+  color: #fef3c7;
+}
+
+.dark .pc-template-center__no-results-icon {
+  background: #1a2940;
+  color: #8eb0ff;
+}

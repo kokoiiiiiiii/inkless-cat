@@ -28,6 +28,11 @@ export const CustomSection = ({
     : [];
   const text = typeof section.text === 'string' ? section.text.trim() : '';
 
+  const hasFields = mode === 'fields' && fields.length > 0;
+  const hasText = mode === 'text' && Boolean(text);
+  const hasItems = mode === 'list' && items.length > 0;
+  const isEmpty = !hasFields && !hasText && !hasItems;
+
   return (
     <SectionContainer
       title={title}
@@ -36,46 +41,64 @@ export const CustomSection = ({
       accentStyle={accentStyle}
       variant={variant}
       headingStyle={themeStyles.heading}
+      className={isEmpty ? 'print:hidden' : undefined}
     >
-      {mode === 'fields' && fields.length > 0 ? (
+      {hasFields ? (
         <dl className="space-y-2">
           {fields.map((field) => (
-            <div key={field.id} className="flex gap-2 text-sm">
+            <div key={field.id} className="flex min-w-0 gap-2 text-sm">
               <dt
-                className={cn('font-semibold uppercase tracking-wide', variant.metaLabel)}
+                className={cn('shrink-0 font-semibold tracking-wide uppercase', variant.metaLabel)}
                 style={themeStyles.heading}
               >
                 {field.label || t('modules.customSection.fieldNameLabel')}
               </dt>
-              <dd className={cn('flex-1 break-words', variant.metaValue)} style={themeStyles.text}>
-                {field.value || t('modules.customSection.fieldValuePlaceholder')}
+              <dd
+                className={cn('min-w-0 flex-1 break-words', variant.metaValue)}
+                style={themeStyles.text}
+              >
+                {field.value || (
+                  <span className="print:hidden">
+                    {t('modules.customSection.fieldValuePlaceholder')}
+                  </span>
+                )}
               </dd>
             </div>
           ))}
         </dl>
-      ) : mode === 'text' && text ? (
+      ) : hasText ? (
         <p
-          className={cn('whitespace-pre-line text-sm', variant.metaValue)}
+          className={cn('text-sm break-words whitespace-pre-wrap', variant.metaValue)}
           style={themeStyles.text}
         >
           {text}
         </p>
-      ) : items.length > 0 ? (
+      ) : hasItems ? (
         <ul className="space-y-2">
           {items.map((item, index) => (
-            <li key={item || index} className="flex gap-2">
+            <li
+              key={`${index}-${item}`}
+              data-print-avoid-break="true"
+              className="flex min-w-0 gap-2"
+            >
               <span
                 className={cn('mt-[0.4rem] h-1.5 w-1.5 shrink-0 rounded-full', variant.bullet)}
                 style={accentBulletStyle}
               />
-              <span className={cn('flex-1', variant.metaValue)} style={themeStyles.text}>
+              <span
+                className={cn('min-w-0 flex-1 break-words', variant.metaValue)}
+                style={themeStyles.text}
+              >
                 {item}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className={cn('text-slate-500', variant.metaValue)} style={themeStyles.muted}>
+        <p
+          className={cn('text-slate-500 print:hidden', variant.metaValue)}
+          style={themeStyles.muted}
+        >
           {t('modules.customSection.empty')}
         </p>
       )}

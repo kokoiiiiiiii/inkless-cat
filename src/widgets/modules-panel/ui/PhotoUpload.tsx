@@ -3,10 +3,11 @@ import { createAppError } from '@shared/lib/errors';
 import { MAX_IMAGE_DIMENSION, MAX_IMAGE_FILE_BYTES, MAX_IMAGE_PIXELS } from '@shared/lib/limits';
 import { normalizePhotoDataUrl } from '@shared/lib/urls';
 import { useAppFeedback } from '@shared/ui/feedback';
-import { ChangeEvent, CSSProperties, useRef } from 'react';
+import { ChangeEvent, CSSProperties, useEffect, useRef } from 'react';
 
 type PhotoUploadProps = {
   value?: string;
+  candidateName?: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
   size?: number;
@@ -21,6 +22,7 @@ const clearButtonClass =
 
 const PhotoUpload = ({
   value,
+  candidateName,
   onChange,
   onFocus,
   size = 144,
@@ -29,40 +31,89 @@ const PhotoUpload = ({
   const { t } = useI18n();
   const { showError } = useAppFeedback();
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const isMountedRef = useRef(true);
+  const uploadSeqRef = useRef(0);
+  const activeReaderRef = useRef<FileReader | null>(null);
   const photoSource = normalizePhotoDataUrl(value);
+  const altName = candidateName?.trim() || t('modules.personal.fields.fullName.label');
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      uploadSeqRef.current += 1;
+      const activeReader = activeReaderRef.current;
+      activeReaderRef.current = null;
+      if (activeReader && activeReader.readyState === FileReader.LOADING) {
+        try {
+          activeReader.abort();
+        } catch {
+          // Ignore abort errors during unmount.
+        }
+      }
+    };
+  }, []);
+
+  const cancelPendingUpload = () => {
+    uploadSeqRef.current += 1;
+    const activeReader = activeReaderRef.current;
+    activeReaderRef.current = null;
+    if (activeReader && activeReader.readyState === FileReader.LOADING) {
+      try {
+        activeReader.abort();
+      } catch {
+        // Ignore abort errors when superseding a pending read.
+      }
+    }
+  };
+
+  const reportPhotoError = (code: 'FILE_TOO_LARGE' | 'FILE_READ_FAILED', messageKey: string) => {
+    showError(createAppError(code, t(messageKey), { details: { messageKey } }));
+  };
 
   const handleSelect = () => {
     inputRef.current?.click();
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const { files } = event.target;
+    const input = event.target;
+    const { files } = input;
     const file = files && files[0];
     if (!file) return;
 
+    cancelPendingUpload();
+    const requestSeq = uploadSeqRef.current;
+    const isCurrentUpload = () => isMountedRef.current && uploadSeqRef.current === requestSeq;
+
     if (file.size > MAX_IMAGE_FILE_BYTES) {
-      showError(createAppError('FILE_TOO_LARGE', t('modules.personal.photo.errors.oversize')));
-      event.target.value = '';
+      reportPhotoError('FILE_TOO_LARGE', 'modules.personal.photo.errors.oversize');
+      input.value = '';
       return;
     }
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
-      showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.type')));
-      event.target.value = '';
+      reportPhotoError('FILE_READ_FAILED', 'modules.personal.photo.errors.type');
+      input.value = '';
       return;
     }
 
     const reader = new FileReader();
+    activeReaderRef.current = reader;
     reader.addEventListener('load', () => {
+      if (activeReaderRef.current === reader) {
+        activeReaderRef.current = null;
+      }
+      if (!isCurrentUpload()) return;
       const dataUrl =
         typeof reader.result === 'string' ? normalizePhotoDataUrl(reader.result) : undefined;
       if (!dataUrl) {
-        showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-        event.target.value = '';
+        reportPhotoError('FILE_READ_FAILED', 'modules.personal.photo.errors.read');
+        input.value = '';
         return;
       }
 
       const image = new Image();
       image.addEventListener('load', () => {
+        if (!isCurrentUpload()) return;
         const hasValidDimensions =
           image.naturalWidth > 0 &&
           image.naturalHeight > 0 &&
@@ -72,31 +123,43 @@ const PhotoUpload = ({
         if (hasValidDimensions) {
           onChange(dataUrl);
         } else {
-          showError(
-            createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.dimensions')),
-          );
+          reportPhotoError('FILE_READ_FAILED', 'modules.personal.photo.errors.dimensions');
         }
-        event.target.value = '';
+        input.value = '';
       });
       image.addEventListener('error', () => {
-        showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-        event.target.value = '';
+        if (!isCurrentUpload()) return;
+        reportPhotoError('FILE_READ_FAILED', 'modules.personal.photo.errors.read');
+        input.value = '';
       });
       image.src = dataUrl;
     });
     reader.onerror = () => {
-      showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-      event.target.value = '';
+      if (activeReaderRef.current === reader) {
+        activeReaderRef.current = null;
+      }
+      if (!isCurrentUpload()) return;
+      reportPhotoError('FILE_READ_FAILED', 'modules.personal.photo.errors.read');
+      input.value = '';
     };
     reader.onabort = () => {
-      showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-      event.target.value = '';
+      if (activeReaderRef.current === reader) {
+        activeReaderRef.current = null;
+      }
+      if (!isCurrentUpload()) return;
+      reportPhotoError('FILE_READ_FAILED', 'modules.personal.photo.errors.read');
+      input.value = '';
     };
     try {
       reader.readAsDataURL(file);
     } catch {
-      showError(createAppError('FILE_READ_FAILED', t('modules.personal.photo.errors.read')));
-      event.target.value = '';
+      if (activeReaderRef.current === reader) {
+        activeReaderRef.current = null;
+      }
+      if (isCurrentUpload()) {
+        reportPhotoError('FILE_READ_FAILED', 'modules.personal.photo.errors.read');
+      }
+      input.value = '';
     }
   };
 
@@ -118,7 +181,7 @@ const PhotoUpload = ({
         {photoSource ? (
           <img
             src={photoSource}
-            alt={t('modules.personal.photo.alt', { name: 'candidate' })}
+            alt={t('modules.personal.photo.alt', { name: altName })}
             className="h-full w-full object-cover"
           />
         ) : (
@@ -157,6 +220,7 @@ const PhotoUpload = ({
             type="button"
             className={clearButtonClass}
             onClick={() => {
+              cancelPendingUpload();
               onFocus?.();
               onChange('');
             }}

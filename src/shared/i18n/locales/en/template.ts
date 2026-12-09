@@ -22,6 +22,7 @@ export const template = {
     namePlaceholder: 'Custom Template',
     unnamedName: 'Unnamed template',
     descriptionPlaceholder: 'What this template is for',
+    defaultDescription: 'Custom template',
   },
   validation: {
     nameRequired: 'A template name is required. The previous valid name has been restored.',
@@ -123,6 +124,8 @@ export const template = {
     noDescription: 'No description provided.',
     unnamedTemplate: 'Unnamed template',
     viewDetails: 'View Details',
+    applyTemplate: 'Apply Template',
+    templateApplied: 'Applied template “{name}”.',
     backToGallery: 'Back to Gallery',
     backToWorkspace: 'Back to Workspace',
     manageTemplates: 'Manage templates',

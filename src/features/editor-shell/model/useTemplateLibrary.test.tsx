@@ -76,8 +76,12 @@ describe('template destructive actions', () => {
     }));
     const { result } = renderHook(() => useTemplateLibrary(options), { wrapper });
 
-    act(() => result.current.handleSaveCustomTemplate({ name: 'One too many' }));
+    let saved: boolean | undefined;
+    act(() => {
+      saved = result.current.handleSaveCustomTemplate({ name: 'One too many' });
+    });
 
+    expect(saved).toBe(false);
     expect(options.setCustomTemplates).not.toHaveBeenCalled();
   });
 
@@ -133,7 +137,12 @@ describe('template destructive actions', () => {
     const options = createLibraryOptions();
     const { result } = renderHook(() => useTemplateLibrary(options), { wrapper });
 
-    act(() => result.current.handleSaveCustomTemplate({ name: '   ' }));
+    let saved: boolean | undefined;
+    act(() => {
+      saved = result.current.handleSaveCustomTemplate({ name: '   ' });
+    });
+
+    expect(saved).toBe(true);
 
     const update = options.setCustomTemplates.mock.calls[0]?.[0];
     expect(typeof update).toBe('function');

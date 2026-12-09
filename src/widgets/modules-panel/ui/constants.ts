@@ -19,6 +19,7 @@ export const labelMap: Record<string, string> = {
   issuer: 'modules.resume.labels.issuer',
   year: 'modules.resume.labels.year',
   level: 'modules.resume.labels.level',
+  highlights: 'modules.resume.labels.highlights',
 };
 
 export const cardClass =

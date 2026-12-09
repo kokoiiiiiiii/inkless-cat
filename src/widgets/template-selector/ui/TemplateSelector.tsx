@@ -73,15 +73,21 @@ const TemplateSelector = ({
     [activeId, builtInTemplates, customTemplates, onDeleteTemplate],
   );
 
+  const hasMatchingActiveTemplate =
+    builtInTemplates.some((template) => template.id === activeId) ||
+    customTemplates.some((template) => template.id === activeId);
+
   const renderCard = (template: ResumeTemplate, index: number, isCustom: boolean) => {
     const absoluteIndex = isCustom ? builtInTemplates.length + index : index;
     const radioId = `${groupId}-${absoluteIndex}-radio`;
+    const isTabStop = hasMatchingActiveTemplate ? template.id === activeId : absoluteIndex === 0;
 
     return (
       <TemplateCard
         key={template.id}
         template={template}
         activeId={activeId}
+        isTabStop={isTabStop}
         radioGroupName={groupId}
         radioId={radioId}
         onStyleChange={onStyleChange}

@@ -32,7 +32,7 @@ export const EditorPageShell = () => {
   } = controller;
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-br from-slate-100 via-white to-slate-200 text-slate-900 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen flex-col bg-gradient-to-br from-slate-100 via-white to-slate-200 text-slate-900 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 dark:text-slate-100 print:min-h-0 print:bg-white print:bg-none print:text-slate-900">
       <Topbar
         onResetSample={templatePanel.handleResetSample}
         onClear={ioActions.handleClear}
@@ -45,7 +45,7 @@ export const EditorPageShell = () => {
         onToggleTheme={panelState.toggleTheme}
         onLocaleChange={templatePanel.handleLocaleChange}
       />
-      <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-4 px-4 pb-16 pt-4 sm:gap-6 sm:pt-6 lg:grid lg:grid-cols-2 print:grid print:max-w-none print:grid-cols-1 print:px-0 print:pb-0 print:pt-0">
+      <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-4 px-4 pt-4 pb-16 sm:gap-6 sm:pt-6 lg:grid lg:grid-cols-2 print:grid print:max-w-none print:grid-cols-1 print:px-0 print:pt-0 print:pb-0">
         {!isLargeScreen && (
           <MobileSwitcherBar
             showEditor={showEditor}
