@@ -294,7 +294,7 @@ test('experience highlights preserve item count and project summary is scoped to
   await page.goto('/');
   await configureProvider(page);
 
-  const highlights = page.getByRole('textbox', { name: 'highlights' }).first();
+  const highlights = page.getByRole('textbox', { name: '亮点与成果' }).first();
   const highlightValue = await highlights.inputValue();
   const originalHighlights = highlightValue.split('\n');
   await highlights.locator('xpath=..').getByRole('button', { name: 'AI 润色' }).click();
@@ -446,7 +446,7 @@ test('Highlights shows incomplete JSON as read-only progress and parses only aft
   });
   await page.goto('/');
   await configureProvider(page);
-  const highlights = page.getByRole('textbox', { name: 'highlights' }).first();
+  const highlights = page.getByRole('textbox', { name: '亮点与成果' }).first();
   const original = await highlights.inputValue();
   const opener = highlights.locator('xpath=..').getByRole('button', { name: 'AI 润色' });
   await opener.click();
@@ -509,8 +509,8 @@ test('a changed source or deleted target blocks a pending response', async ({ pa
   release?.();
   await dialog.getByRole('button', { name: '关闭 AI 润色' }).click();
 
-  const highlightsCount = await page.getByRole('textbox', { name: 'highlights' }).count();
-  const highlights = page.getByRole('textbox', { name: 'highlights' }).first();
+  const highlightsCount = await page.getByRole('textbox', { name: '亮点与成果' }).count();
+  const highlights = page.getByRole('textbox', { name: '亮点与成果' }).first();
   await highlights.locator('xpath=..').getByRole('button', { name: 'AI 润色' }).click();
   dialog = page.getByRole('dialog', { name: 'AI 简历润色' });
   await generateInDialog(dialog, 'AI 润色');
@@ -521,7 +521,7 @@ test('a changed source or deleted target blocks a pending response', async ({ pa
     .evaluate((button) => (button as HTMLButtonElement).click());
   await expect(dialog.getByRole('alert')).toContainText('目标字段已不存在');
   release?.();
-  expect(await page.getByRole('textbox', { name: 'highlights' }).count()).toBe(highlightsCount - 1);
+  expect(await page.getByRole('textbox', { name: '亮点与成果' }).count()).toBe(highlightsCount - 1);
 });
 
 test('cancel stops an active request and an older delayed response cannot replace a newer one', async ({

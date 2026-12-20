@@ -110,7 +110,8 @@ test('PC-D1 opens through the isolated experimental route', async ({ page }) => 
   await expect(page.getByRole('navigation', { name: '简历模块' })).toBeVisible();
   await expect(page.getByTestId('pc-editor-stage')).toBeVisible();
   await expect(page.getByTestId('pc-preview-pane')).toBeVisible();
-  await expect(page.getByRole('button', { name: /撤销.*当前版本暂不支持/u })).toBeDisabled();
+  await expect(page.getByTestId('pc-undo-button')).toBeDisabled();
+  await expect(page.getByTestId('pc-redo-button')).toBeDisabled();
   const zoom = page.getByTestId('pc-preview-zoom-value');
   await page.getByTestId('pc-preview-zoom-100').click();
   await expect(zoom).toHaveText('100%');

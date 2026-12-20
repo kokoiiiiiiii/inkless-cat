@@ -305,7 +305,8 @@
   display: none;
 }
 
-.pc-export-options {
+.pc-export-options,
+.pc-data-options {
   position: absolute;
   z-index: 50;
   top: calc(100% + 8px);
@@ -324,7 +325,8 @@
   width: 220px;
 }
 
-.pc-export-options button {
+.pc-export-options button,
+.pc-data-options button {
   min-height: 36px;
   padding: 0 10px;
   border: 0;
@@ -335,16 +337,19 @@
   cursor: pointer;
 }
 
-.pc-export-options button:hover {
+.pc-export-options button:hover,
+.pc-data-options button:hover {
   background: var(--pc-blue-soft);
   color: #244ce8;
 }
 
-.pc-export-options button.is-danger {
+.pc-export-options button.is-danger,
+.pc-data-options button.is-danger {
   color: var(--pc-red);
 }
 
-.pc-export-options button.is-danger:hover {
+.pc-export-options button.is-danger:hover,
+.pc-data-options button.is-danger:hover {
   background: rgba(200, 79, 102, 0.12);
   color: #b4233f;
 }
@@ -1684,11 +1689,13 @@
   box-shadow: 0 3px 10px rgba(4, 10, 22, 0.35);
 }
 
-.dark .pc-export-options button.is-danger {
+.dark .pc-export-options button.is-danger,
+.dark .pc-data-options button.is-danger {
   color: #fb7185;
 }
 
-.dark .pc-export-options button.is-danger:hover {
+.dark .pc-export-options button.is-danger:hover,
+.dark .pc-data-options button.is-danger:hover {
   background: rgba(244, 63, 94, 0.18);
   color: #fda4af;
 }
@@ -2011,6 +2018,7 @@
 .dark .pc-header-button,
 .dark .pc-icon-button,
 .dark .pc-export-options,
+.dark .pc-data-options,
 .dark .pc-workspace-sidebar,
 .dark .pc-editor-stage,
 .dark .pc-preview-pane,
@@ -2106,7 +2114,8 @@
   color: #5d708c;
 }
 
-.dark .pc-export-options button:hover {
+.dark .pc-export-options button:hover,
+.dark .pc-data-options button:hover {
   background: rgba(49, 92, 255, 0.22);
   color: #b5c9ff;
 }

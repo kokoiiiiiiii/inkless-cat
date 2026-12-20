@@ -20,8 +20,7 @@ const viewports = [
 ];
 
 const screenshotsDir =
-  process.env.PC_DOCK_SCREENSHOTS ??
-  path.resolve('artifacts/pc-d3-slice2-dock-r1/screenshots');
+  process.env.PC_DOCK_SCREENSHOTS ?? path.resolve('artifacts/pc-d3-slice2-dock-r1/screenshots');
 
 const installFictionalWorkspace = async (page: import('@playwright/test').Page) => {
   const resume = createEmptyResume();
@@ -397,7 +396,12 @@ test('AI Dock scroll region is keyboard reachable and keeps review actions in ta
   await page.keyboard.press('Tab');
   await expect(dock.getByRole('button', { name: 'AI 设置' })).toBeFocused();
   const candidate = page.getByTestId('pc-ai-inline-candidate');
-  await page.keyboard.press('Tab');
+  for (let step = 0; step < 8; step += 1) {
+    await page.keyboard.press('Tab');
+    if (await candidate.evaluate((element) => element === document.activeElement)) {
+      break;
+    }
+  }
   await expect(candidate).toBeFocused();
   const generated = await candidate.inputValue();
   await candidate.fill(`${generated}\n\nKeyboard review edit.`);

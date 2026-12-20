@@ -304,11 +304,17 @@ export const sanitizePersistedUIStoreState = (
   }
 
   const defaults = createDefaultWorkspace();
-  const customTemplates = normalizeCustomTemplates(value.customTemplates, onInvalidTemplate);
-  const rawTemplateId = typeof value.templateId === 'string' ? value.templateId : '';
+  let hadInvalidTemplate = false;
+  const customTemplates = normalizeCustomTemplates(value.customTemplates, (error) => {
+    hadInvalidTemplate = true;
+    onInvalidTemplate?.(error);
+  });
+  const rawTemplateId = typeof value.templateId === 'string' ? value.templateId.trim() : '';
   return {
     theme: value.theme === 'dark' ? 'dark' : defaults.theme,
-    templateId: resolveSafeTemplateId(rawTemplateId, customTemplates),
+    templateId: hadInvalidTemplate
+      ? resolveSafeTemplateId(rawTemplateId, customTemplates)
+      : rawTemplateId || defaults.templateId,
     customTemplates,
   };
 };

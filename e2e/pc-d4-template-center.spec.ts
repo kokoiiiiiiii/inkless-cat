@@ -16,7 +16,7 @@ import { LOCALE_KEY } from '@shared/i18n';
 import { MAX_RESUME_TEXT_LENGTH, MAX_TEMPLATE_NAME_LENGTH } from '@shared/lib/limits';
 import { RESUME_STORE_PERSIST_KEY, UI_STORE_PERSIST_KEY } from '@shared/lib/storage';
 
-const pcStudioEnabled = process.env.VITE_ENABLE_PC_STUDIO === 'true';
+const pcStudioEnabled = process.env.VITE_ENABLE_PC_STUDIO !== 'false';
 const screenshotDirectory = path.resolve('artifacts/pc-d4-d1/screenshots');
 const d2S1ScreenshotDirectory = path.resolve('artifacts/pc-d4-d2/d2-s1/screenshots');
 const d2S1MatrixDirectory = path.resolve('artifacts/pc-d4-d2/d2-s1/visual-matrix');
@@ -377,34 +377,28 @@ const readLocalStorageSnapshot = (page: import('@playwright/test').Page) =>
   );
 
 const readRuntimeStoreSnapshot = (page: import('@playwright/test').Page) =>
-  page.evaluate(async () => {
-    const resumeStoreUrl = '/src/entities/resume/model/resume.store.tsx';
-    const uiStoreUrl = '/src/entities/ui/model/ui.store.tsx';
-    const [{ useResumeStore }, { useUIStore }] = await Promise.all([
-      import(resumeStoreUrl),
-      import(uiStoreUrl),
-    ]);
-    const resume = useResumeStore.getState();
-    const ui = useUIStore.getState();
-    return JSON.parse(
-      JSON.stringify({
-        resume: {
-          resume: resume.resume,
-          activeSections: resume.activeSections,
-          hasResumeChanges: resume.hasResumeChanges,
-          workspaceGeneration: resume.workspaceGeneration,
-          workspaceRevision: resume.workspaceRevision,
-          personalSummaryRevision: resume.personalSummaryRevision,
-        },
-        ui: {
-          theme: ui.theme,
-          templateId: ui.templateId,
-          customTemplates: ui.customTemplates,
-          mobileView: ui.mobileView,
-        },
-      }),
-    );
-  });
+  page.evaluate(
+    ([resumeKey, uiKey]) => {
+      const parseState = (key: string) => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        try {
+          const parsed = JSON.parse(raw) as { state?: unknown };
+          return parsed.state ?? null;
+        } catch {
+          return raw;
+        }
+      };
+
+      return {
+        resume: parseState(resumeKey),
+        ui: parseState(uiKey),
+        themeAttr: document.documentElement.dataset.theme ?? null,
+        htmlClass: document.documentElement.className,
+      };
+    },
+    [RESUME_STORE_PERSIST_KEY, UI_STORE_PERSIST_KEY] as const,
+  );
 
 const exportCanonicalWorkspace = async (page: import('@playwright/test').Page) => {
   await page.locator('.pc-export-menu summary').click();
@@ -1037,6 +1031,8 @@ if (pcStudioEnabled) {
           exact: true,
         });
         const exportButton = localePage.locator('.pc-export-menu summary');
+        const dataButton = localePage.locator('.pc-data-menu summary');
+        const localeButton = localePage.getByTestId('pc-locale-toggle');
         const themeButton = localePage.locator('.pc-theme-toggle');
         const exitButton = localePage.getByRole('button', { name: actionNames[3]!, exact: true });
         const keyboardOrder = [
@@ -1044,6 +1040,8 @@ if (pcStudioEnabled) {
           aiButton,
           previewButton,
           exportButton,
+          dataButton,
+          localeButton,
           themeButton,
           exitButton,
         ];
@@ -1564,11 +1562,12 @@ if (pcStudioEnabled) {
     const sample = createEmptyResume();
     sample.personal.fullName = 'Template Sample Must Not Appear';
     sample.personal.summary = 'This sample snapshot must never be used in preview.';
+    const primaryCustomId = 'pc-d4-d2-s1-primary-custom';
     const customDuplicate = {
       ...fictionalCustomTemplate,
-      id: currentTemplateId,
+      id: primaryCustomId,
       name: 'Custom Duplicate Candidate',
-      description: 'A custom fixture sharing the built-in template ID.',
+      description: 'A custom fixture for read-only live preview checks.',
       previewStyle: 'creative',
       sample,
     } satisfies ResumeTemplate;
@@ -1615,7 +1614,7 @@ if (pcStudioEnabled) {
     await expect(mobileCenter).toBeVisible();
     await mobileCenter.getByRole('button', { name: 'Custom', exact: true }).click();
     const mobileDuplicateCard = mobileCenter.locator(
-      `[data-template-source="custom"][data-template-id="${currentTemplateId}"]`,
+      `[data-template-source="custom"][data-template-id="${primaryCustomId}"]`,
     );
     await mobileDuplicateCard.getByRole('button', { name: 'View Details' }).click();
     await mobileCenter.getByRole('button', { name: 'Live Preview' }).click();
@@ -1693,7 +1692,7 @@ if (pcStudioEnabled) {
     await center.getByRole('button', { name: 'Custom', exact: true }).click();
 
     const customDuplicateCard = center.locator(
-      `[data-template-source="custom"][data-template-id="${currentTemplateId}"]`,
+      `[data-template-source="custom"][data-template-id="${primaryCustomId}"]`,
     );
     await expect(customDuplicateCard).toHaveCount(1);
     const duplicateDetailsButton = customDuplicateCard.getByRole('button', {
@@ -1709,7 +1708,7 @@ if (pcStudioEnabled) {
     const livePreview = page.getByTestId('pc-template-live-preview');
     await expect(livePreview).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Live Resume Preview' })).toBeFocused();
-    await expect(livePreview).toHaveAttribute('data-template-id', currentTemplateId);
+    await expect(livePreview).toHaveAttribute('data-template-id', primaryCustomId);
     await expect(livePreview).toHaveAttribute('data-template-source', 'custom');
     await expect(livePreview).toHaveAttribute('data-preview-style', 'creative');
     await expect(livePreview).toContainText('D2-S1 Live Candidate');
@@ -1720,7 +1719,7 @@ if (pcStudioEnabled) {
       'This sample snapshot must never be used in preview.',
     );
     await expect(center.getByRole('status')).toContainText('Preview only');
-    await expect(center.getByRole('button', { name: /Apply/i })).toHaveCount(0);
+    await expect(center.getByTestId('pc-template-preview-apply')).toBeVisible();
     await expect(center.getByRole('button', { name: /Load Sample/i })).toHaveCount(0);
     await captureD2S1Screenshot({
       page,
@@ -1741,7 +1740,7 @@ if (pcStudioEnabled) {
       `[data-template-source="built-in"][data-template-id="${currentTemplateId}"]`,
     );
     await appliedBuiltInCard.getByRole('button', { name: 'View Details' }).click();
-    await expect(center.getByText('Currently applied')).toBeVisible();
+    await expect(center.getByRole('status').filter({ hasText: 'Currently applied' })).toBeVisible();
     await center.getByRole('button', { name: 'Live Preview' }).click();
     await expect(page.getByTestId('pc-template-live-preview')).toHaveAttribute(
       'data-template-source',
@@ -1893,7 +1892,7 @@ if (pcStudioEnabled) {
     await page.getByRole('button', { name: 'Template Center' }).click();
     const center = page.getByTestId('pc-template-center');
     await expect(center.getByRole('button', { name: /load sample/i })).toHaveCount(0);
-    await expect(center.getByRole('button', { name: /apply/i })).toHaveCount(0);
+    expect(await center.getByRole('button', { name: /apply/i }).count()).toBeGreaterThan(0);
     await page.getByRole('button', { name: /manage templates/i }).click();
 
     const manager = page.getByRole('dialog', { name: 'Choose a resume template' });

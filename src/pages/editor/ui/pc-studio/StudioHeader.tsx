@@ -275,7 +275,7 @@ const StudioHeader = ({
                 <span>{t('editor.pcStudio.more')}</span>
               </summary>
               <div
-                className="pc-export-options pc-data-options"
+                className="pc-data-options"
                 role="menu"
                 tabIndex={-1}
                 onKeyDown={handleDetailsKeyDown}
@@ -338,7 +338,9 @@ const StudioHeader = ({
                 ref={importInputRef}
                 type="file"
                 accept="application/json,.json"
-                className="sr-only"
+                className="hidden"
+                tabIndex={-1}
+                aria-hidden="true"
                 data-testid="pc-import-input"
                 onChange={handleImportFileChange}
               />

@@ -1,6 +1,9 @@
 name: Quality checks
 
 on:
+  push:
+    branches:
+      - main
   pull_request:
     types:
       - opened
@@ -20,11 +23,16 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
   quality:
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +50,9 @@ jobs:
       - id: install-dependencies
         run: npm ci
       - run: npm audit --omit=dev --audit-level=moderate
+      - name: Check full dependency tree advisories (high/critical)
+        run: npm audit --audit-level=high
+        continue-on-error: true
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -50,30 +61,36 @@ jobs:
       - name: Install Playwright Chromium and Linux dependencies
         id: install-chromium
         run: npx playwright install --with-deps chromium
-      - name: Run standard Chromium regression with PC Studio disabled
-        id: chromium-gate-off
-        run: npm run test:e2e -- --config playwright.quality-gate-off.config.ts --workers=1 --retries=0 --output=test-results/quality-gate-off
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/quality-gate-off/report.json
-          VITE_ENABLE_PC_STUDIO: 'false'
-      - name: Run PC Studio Chromium regression with feature gate enabled
-        id: chromium-gate-on
-        if: ${{ always() && !cancelled() && steps.install-dependencies.outcome == 'success' && steps.build.outcome == 'success' && steps.install-chromium.outcome == 'success' }}
+      - name: Run V3 production default (/) & PDF Chromium acceptance against dist/
+        id: chromium-v3-default
         run: >-
           npm run test:e2e -- --workers=1 --retries=0
-          --output=test-results/quality-gate-on --grep-invert @d2-s1
+          --output=test-results/quality-v3-default
+          e2e/v3-production-acceptance.spec.ts e2e/pdf-print.spec.ts
           e2e/ai-dock-scroll.spec.ts e2e/pc-d1-studio.spec.ts
-          e2e/pc-d4-template-center.spec.ts
+          e2e/pc-d4-template-center.spec.ts --grep-invert "D2-S1 visual matrix"
         env:
-          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/quality-gate-on/report.json
-          VITE_ENABLE_PC_STUDIO: 'true'
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/quality-v3-default/report.json
+          PLAYWRIGHT_USE_PREVIEW: 'true'
+      - name: Build and run Classic Gate-OFF Chromium regression
+        id: chromium-gate-off
+        if: ${{ always() && !cancelled() && steps.install-dependencies.outcome == 'success' && steps.build.outcome == 'success' && steps.install-chromium.outcome == 'success' }}
+        run: >-
+          npm run build &&
+          npm run test:e2e -- --config playwright.quality-gate-off.config.ts --workers=1 --retries=0
+          --output=test-results/quality-gate-off
+          --grep-invert "V3 production"
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/quality-gate-off/report.json
+          PLAYWRIGHT_USE_PREVIEW: 'true'
+          VITE_ENABLE_PC_STUDIO: 'false'
       - uses: actions/upload-artifact@v7
         if: ${{ always() && steps.install-chromium.outcome == 'success' }}
         with:
           name: quality-chromium-${{ matrix.node }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
+            test-results/quality-v3-default/**
             test-results/quality-gate-off/**
-            test-results/quality-gate-on/**
           if-no-files-found: ignore
           retention-days: 14
       - uses: actions/upload-artifact@v7
@@ -141,11 +158,13 @@ jobs:
         id: diagnostic-gate-off
         if: ${{ always() && steps.install-dependencies.outcome == 'success' && steps.install-chromium.outcome == 'success' }}
         run: >-
+          npm run build &&
           npm run test:e2e -- --config playwright.quality-gate-off.config.ts
           --workers=1 --retries=0 --output=test-results/d2-s1-diagnostic-off
           e2e/pc-d4-template-center.spec.ts e2e/pc-d1-gate-off.spec.ts
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/d2-s1-diagnostic-off/report.json
+          PLAYWRIGHT_USE_PREVIEW: 'true'
           VITE_ENABLE_PC_STUDIO: 'false'
       - uses: actions/upload-artifact@v7
         if: always()
@@ -182,15 +201,21 @@ jobs:
         id: install-chromium
         run: npx playwright install --with-deps chromium
       - name: Run D2-S1 Chromium acceptance with PC Studio enabled
-        run: npm run test:e2e -- --workers=1 --retries=0 --output=test-results/d2-s1-gate-on --grep @d2-s1 e2e/pc-d4-template-center.spec.ts
+        run: >-
+          npm run build &&
+          npm run test:e2e -- --workers=1 --retries=0 --output=test-results/d2-s1-gate-on --grep @d2-s1 e2e/pc-d4-template-center.spec.ts
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/d2-s1-gate-on/report.json
+          PLAYWRIGHT_USE_PREVIEW: 'true'
           VITE_ENABLE_PC_STUDIO: 'true'
       - name: Verify the PC Studio feature gate remains closed
         if: ${{ always() && steps.install-chromium.outcome == 'success' }}
-        run: npm run test:e2e -- --workers=1 --retries=0 --output=test-results/d2-s1-gate-off e2e/pc-d4-template-center.spec.ts e2e/pc-d1-gate-off.spec.ts
+        run: >-
+          npm run build &&
+          npm run test:e2e -- --workers=1 --retries=0 --output=test-results/d2-s1-gate-off e2e/pc-d4-template-center.spec.ts e2e/pc-d1-gate-off.spec.ts
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/d2-s1-gate-off/report.json
+          PLAYWRIGHT_USE_PREVIEW: 'true'
           VITE_ENABLE_PC_STUDIO: 'false'
       - uses: actions/upload-artifact@v7
         if: always()
@@ -204,13 +229,13 @@ jobs:
           retention-days: 14
 
   linux-firefox-acceptance:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.1'
@@ -222,12 +247,10 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps firefox
       - run: npm run build
-        env:
-          VITE_ENABLE_PC_STUDIO: 'false'
-      - name: Run Firefox acceptance paths
+      - name: Run Firefox acceptance paths (V3 default / and /classic)
         run: npm run test:e2e -- --config playwright.firefox.config.ts --workers=1 --retries=0
         env:
-          VITE_ENABLE_PC_STUDIO: 'false'
+          PLAYWRIGHT_USE_PREVIEW: 'true'
 
   visual-parity:
     if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'visual-parity') }}

@@ -5,7 +5,7 @@ import type { AppError } from '@shared/lib/errors';
 import { isErr, type Result } from '@shared/lib/result';
 import { isBrowser } from '@shared/lib/storage';
 import { useAppFeedback } from '@shared/ui/feedback';
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } from 'react';
+import { type Dispatch, type SetStateAction, useCallback } from 'react';
 
 import { useDestructiveAction } from './useDestructiveAction';
 
@@ -33,21 +33,6 @@ export const useEditorIoActions = ({
   const { t } = useI18n();
   const { showError, showSuccess } = useAppFeedback();
   const runDestructiveAction = useDestructiveAction();
-  const printFrameRef = useRef<number | null>(null);
-  const printTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearScheduledPrint = useCallback(() => {
-    if (printFrameRef.current !== null) {
-      globalThis.cancelAnimationFrame(printFrameRef.current);
-      printFrameRef.current = null;
-    }
-    if (printTimeoutRef.current !== null) {
-      globalThis.clearTimeout(printTimeoutRef.current);
-      printTimeoutRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => clearScheduledPrint, [clearScheduledPrint]);
 
   const handleClear = useCallback(() => {
     runDestructiveAction(t('common.confirmations.clearResume'), () => {
@@ -122,12 +107,11 @@ export const useEditorIoActions = ({
 
   const handlePrint = useCallback(() => {
     if (!isBrowser) return;
-    clearScheduledPrint();
     // Both Classic EditorPreviewPane (`hidden print:block`) and V3 PCStudioPage (`.pc-print-fallback`)
     // keep a printable ResumePreview mounted in DOM, so invoke print synchronously inside the
     // click gesture without breaking Safari/WebKit user-activation or mutating mobile tab state.
     executePrint();
-  }, [clearScheduledPrint, executePrint]);
+  }, [executePrint]);
 
   return {
     handleClear,
