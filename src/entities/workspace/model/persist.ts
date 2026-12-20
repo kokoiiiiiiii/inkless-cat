@@ -111,9 +111,9 @@ registerExternalBlockCheck(() => ({
 
 const isEnglishRuntimeLocale = (): boolean => {
   if (typeof document !== 'undefined') {
-    const docLang = document.documentElement?.lang?.trim().toLowerCase();
-    if (docLang) {
-      return docLang.startsWith('en');
+    const activeLocale = document.documentElement?.dataset?.locale?.trim().toLowerCase();
+    if (activeLocale) {
+      return activeLocale.startsWith('en');
     }
   }
   return resolveInitialLocale() === 'en';
@@ -393,7 +393,6 @@ export const ensureLegacyStorageMigration = (
   const storage = getLocalStorage();
   if (!storage) {
     const issue = new StorageIssueError('unavailable', 'Browser storage is unavailable.');
-    legacyStorageMigrationBlocked = true;
     legacyStorageMigrationError = issue;
     refreshPersistenceHealth();
     onIssue(issue);

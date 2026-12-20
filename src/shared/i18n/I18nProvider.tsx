@@ -209,6 +209,10 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale;
+      document.documentElement.dataset.locale = locale;
+    }
     for (const namespace of requestedNamespacesRef.current) {
       void loadNamespace(namespace).catch(() => {
         // Individual callers surface load errors when opening lazy features.

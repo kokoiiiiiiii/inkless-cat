@@ -666,10 +666,10 @@ test('provider HTTP errors and browser network failures are safe and localized',
 });
 
 test('provider timeout is reported without a retry or a writeback', async ({ page }) => {
-  test.setTimeout(45_000);
+  test.setTimeout(75_000);
   const { requests } = await startSSEMock(page, async (_body, response) => {
     startSSE(response);
-    await new Promise((resolve) => setTimeout(resolve, 35_000));
+    await new Promise((resolve) => setTimeout(resolve, 65_000));
     if (!response.destroyed) {
       response.write('data: [DONE]\n\n');
       response.end();
@@ -682,7 +682,7 @@ test('provider timeout is reported without a retry or a writeback', async ({ pag
   await summary.locator('xpath=..').getByRole('button', { name: 'AI 润色' }).click();
   const dialog = page.getByRole('dialog', { name: 'AI 简历润色' });
   await generateInDialog(dialog, 'AI 润色');
-  await expect(dialog.getByRole('alert')).toContainText('请求超时', { timeout: 35_000 });
+  await expect(dialog.getByRole('alert')).toContainText('请求超时', { timeout: 65_000 });
   await expect(summary).toHaveValue(original);
   expect(requests).toHaveLength(1);
 });

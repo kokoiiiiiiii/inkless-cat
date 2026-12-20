@@ -289,4 +289,13 @@ describe('workspace persistence safeguards', () => {
     expect(useResumeStore.getState().resume.personal.fullName).toBe('Tab B Saved Version');
     expect(getExternalStorageUpdateState().hasExternalStorageUpdate).toBe(false);
   });
+
+  it('does not falsely mark unavailable localStorage as corrupt/write-blocked during legacy migration', () => {
+    const onIssue = vi.fn();
+    vi.stubGlobal('localStorage', null);
+
+    expect(ensureLegacyStorageMigration(onIssue)).toBe(false);
+    expect(onIssue).toHaveBeenCalledWith(expect.objectContaining({ kind: 'unavailable' }));
+    expect(getPersistenceHealth().writesBlocked).toBe(false);
+  });
 });
