@@ -272,12 +272,14 @@ export const useTemplateLibrary = ({
               delete next.theme;
             }
             if (next.previewStyle === 'custom' && next.accentColor) {
+              const shouldOverrideThemeAccent =
+                normalizedUpdates.accentColor !== undefined &&
+                normalizedUpdates.theme?.accent === undefined;
               next.theme = {
                 ...next.theme,
-                accent:
-                  normalizedUpdates.accentColor === undefined
-                    ? (next.theme?.accent ?? next.accentColor)
-                    : next.accentColor,
+                accent: shouldOverrideThemeAccent
+                  ? next.accentColor
+                  : (next.theme?.accent ?? next.accentColor),
               };
             }
             return next;

@@ -36,6 +36,16 @@ describe('PhotoUpload', () => {
     expect(img.getAttribute('src')).toBe(VALID_PNG_DATA_URL);
   });
 
+  it('falls back to generic candidatePhoto alt text when candidateName is blank', () => {
+    localStorage.setItem(LOCALE_KEY, 'zh-CN');
+    render(<PhotoUpload value={VALID_PNG_DATA_URL} candidateName="   " onChange={vi.fn()} />, {
+      wrapper,
+    });
+
+    const img = screen.getByRole('img', { name: '候选人照片' });
+    expect(img.getAttribute('src')).toBe(VALID_PNG_DATA_URL);
+  });
+
   it('reports specific localized error messages via messageKey for invalid photo types', () => {
     localStorage.setItem(LOCALE_KEY, 'en');
     const { container } = render(<PhotoUpload onChange={vi.fn()} />, { wrapper });

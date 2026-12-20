@@ -2976,7 +2976,8 @@
     display: none;
   }
 
-  .pc-export-menu {
+  .pc-export-menu,
+  .pc-data-menu {
     flex: 0 0 auto;
   }
 
@@ -3002,7 +3003,8 @@
     padding-inline: 10px;
   }
 
-  .pc-export-options {
+  .pc-export-options,
+  .pc-data-options {
     position: fixed;
     z-index: 60;
     top: 58px;

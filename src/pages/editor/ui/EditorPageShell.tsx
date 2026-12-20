@@ -1,4 +1,5 @@
 import type { ActiveSectionKey } from '@entities/resume';
+import { resolveTemplateCopy } from '@features/editor-shell';
 import { Topbar } from '@widgets/topbar';
 
 import { useEditorPageController } from '../model/useEditorPageController';
@@ -93,7 +94,15 @@ export const EditorPageShell = () => {
           visible={showPreview}
           isLargeScreen={isLargeScreen}
           title={t('preview.title')}
-          description={t('preview.template', { name: templatePanel.activeTemplate.name })}
+          description={t('preview.template', {
+            name: resolveTemplateCopy(
+              templatePanel.activeTemplate,
+              templatePanel.customTemplates.some(
+                (item) => item.id === templatePanel.activeTemplate.id,
+              ),
+              t,
+            ).name,
+          })}
           scrollRef={previewScrollContainerRef}
           resume={deferredResume}
           activeSections={deferredActiveSections}

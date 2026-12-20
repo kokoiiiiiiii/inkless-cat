@@ -46,7 +46,7 @@ export const useEditorPageController = () => {
       if (!target) return;
       runDestructiveAction(
         t('modules.customSection.confirmDelete', {
-          name: target.title || t('modules.customSection.untitled'),
+          name: target.title?.trim() || t('modules.customSection.untitled'),
         }),
         () => {
           deleteCustomSection(sectionId);

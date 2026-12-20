@@ -10,8 +10,12 @@ type UseScrollSyncParams = {
 const getOffsetWithinContainer = (node: HTMLElement, container: HTMLElement): number =>
   node.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
 
-const isContainerScrollable = (container: HTMLElement): boolean =>
-  container.scrollHeight - container.clientHeight > 1;
+const isContainerScrollable = (container: HTMLElement): boolean => {
+  if (container.scrollHeight - container.clientHeight <= 1) return false;
+  if (typeof globalThis.getComputedStyle !== 'function') return true;
+  const overflowY = globalThis.getComputedStyle(container).overflowY;
+  return overflowY !== 'hidden' && overflowY !== 'visible';
+};
 
 export const useScrollSync = ({ activeSections }: UseScrollSyncParams) => {
   const editorScrollContainerRef = useRef<HTMLDivElement | null>(null);

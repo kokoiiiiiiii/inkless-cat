@@ -473,7 +473,7 @@ const measureHeaderGeometry = (page: import('@playwright/test').Page) =>
     const visibleSegments = Object.entries(segments).filter(([, element]) => isVisible(element));
     const controls = [
       ...segments.actions.querySelectorAll<HTMLElement>(
-        ':scope > button, :scope > .pc-history-controls > button, :scope > .pc-export-menu > details > summary',
+        ':scope > button, :scope > .pc-history-controls > button, :scope > .pc-data-menu > details > summary, :scope > .pc-export-menu > details > summary',
       ),
     ].filter((element) => isVisible(element));
     const overlaps: string[] = [];
@@ -1378,6 +1378,35 @@ if (pcStudioEnabled) {
         await expect(exportOptions).toBeHidden();
         await expect(exportSummary).toBeFocused();
 
+        // Verify mobile Data menu dropdown renders unclipped inside viewport bounds (FINDING-H2)
+        const dataSummary = mobilePage.locator('.pc-data-menu summary');
+        await dataSummary.scrollIntoViewIfNeeded();
+        await dataSummary.focus();
+        await expect(dataSummary).toBeFocused();
+        await mobilePage.keyboard.press('Enter');
+        const dataOptions = mobilePage.locator('.pc-data-options');
+        await expect(dataOptions).toBeVisible();
+        const dataBounds = await dataOptions.boundingBox();
+        expect(dataBounds).not.toBeNull();
+        expect(dataBounds!.x).toBeGreaterThanOrEqual(0);
+        expect(dataBounds!.x + dataBounds!.width).toBeLessThanOrEqual(390);
+        expect(dataBounds!.y).toBeGreaterThanOrEqual(0);
+        expect(dataBounds!.y + dataBounds!.height).toBeLessThanOrEqual(844);
+        await expect(dataOptions.getByRole('menuitem')).toHaveCount(4);
+        await mobilePage.keyboard.press('Escape');
+        await expect(dataOptions).toBeHidden();
+        await expect(dataSummary).toBeFocused();
+
+        // Verify real mobile download execution (FINDING-M1)
+        await exportSummary.scrollIntoViewIfNeeded();
+        await exportSummary.click();
+        await expect(exportOptions).toBeVisible();
+        const [mobileDownload] = await Promise.all([
+          mobilePage.waitForEvent('download'),
+          exportOptions.getByRole('menuitem', { name: exportNames[0]!, exact: true }).click(),
+        ]);
+        expect(mobileDownload.suggestedFilename()).toMatch(/\.resume\.json$/u);
+
         const templateCenterName = locale === 'en' ? 'Template Center' : '模板中心';
         const templateCenterTrigger = mobilePage.getByRole('button', {
           name: templateCenterName,
@@ -1797,7 +1826,11 @@ if (pcStudioEnabled) {
     await expect(page.getByTestId('pc-template-live-preview')).toBeVisible();
     await setStorageTracePhase(page, 'RELOAD_REHYDRATION');
     await page.reload();
-    await openStudio(page);
+    await expect(page.getByTestId('pc-studio')).toBeVisible();
+    await expect(page.getByTestId('pc-save-status')).toHaveAttribute(
+      'data-save-state',
+      /^(ready|saved)$/u,
+    );
     await expect(page.getByTestId('pc-template-center')).toHaveCount(0);
     await setStorageTracePhase(page, 'POST_RELOAD_BROWSING');
     await page.getByRole('button', { name: 'Template Center' }).click();

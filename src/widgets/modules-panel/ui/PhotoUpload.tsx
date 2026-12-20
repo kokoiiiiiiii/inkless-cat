@@ -35,7 +35,10 @@ const PhotoUpload = ({
   const uploadSeqRef = useRef(0);
   const activeReaderRef = useRef<FileReader | null>(null);
   const photoSource = normalizePhotoDataUrl(value);
-  const altName = candidateName?.trim() || t('modules.personal.fields.fullName.label');
+  const trimmedCandidateName = candidateName?.trim();
+  const photoAlt = trimmedCandidateName
+    ? t('modules.personal.photo.alt', { name: trimmedCandidateName })
+    : t('preview.candidatePhoto');
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -179,11 +182,7 @@ const PhotoUpload = ({
         style={boxStyle}
       >
         {photoSource ? (
-          <img
-            src={photoSource}
-            alt={t('modules.personal.photo.alt', { name: altName })}
-            className="h-full w-full object-cover"
-          />
+          <img src={photoSource} alt={photoAlt} className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500">
             <svg
