@@ -17,6 +17,9 @@ export const InterestsSection = ({
   const { t } = useI18n();
   if (!visible) return null;
 
+  const names = interests.map((interest) => interest.name?.trim()).filter(Boolean);
+  if (names.length === 0) return null;
+
   return (
     <SectionContainer
       title={t('preview.sections.interests')}
@@ -26,11 +29,8 @@ export const InterestsSection = ({
       variant={variant}
       headingStyle={themeStyles.heading}
     >
-      <p className={cn('text-sm', variant.metaValue)} style={themeStyles.text}>
-        {interests
-          .map((interest) => interest.name)
-          .filter(Boolean)
-          .join(' ｜ ')}
+      <p className={cn('text-sm break-words', variant.metaValue)} style={themeStyles.text}>
+        {names.join(' ｜ ')}
       </p>
     </SectionContainer>
   );

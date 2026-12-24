@@ -201,16 +201,24 @@ export const usePCStudioController = (editor: UseEditorPageControllerResult) => 
     workspaceGeneration,
   ]);
 
-  const modules = useMemo(
-    () => [
-      { key: 'personal' as const, label: moduleTitle('personal'), count: 0 },
-      ...sectionOrder.map((key) => ({
+  const modules = useMemo(() => {
+    const standardMap = new Map<
+      ActiveSectionKey,
+      { key: StudioModuleKey; label: string; count: number }
+    >(
+      sectionOrder.map((key) => [
         key,
-        label: moduleTitle(key),
-        count: Array.isArray(editor.resume[key]) ? editor.resume[key].length : 0,
-      })),
-      ...(editor.resume.customSections ?? []).map((section) => ({
-        key: getCustomSectionKey(section.id),
+        {
+          key,
+          label: moduleTitle(key),
+          count: Array.isArray(editor.resume[key]) ? editor.resume[key].length : 0,
+        },
+      ]),
+    );
+    const customList = (editor.resume.customSections ?? []).map((section) => {
+      const key: StudioModuleKey = getCustomSectionKey(section.id);
+      return {
+        key,
         label: section.title || t('modules.customSection.defaultTitle'),
         count:
           section.mode === 'fields'
@@ -218,9 +226,55 @@ export const usePCStudioController = (editor: UseEditorPageControllerResult) => 
             : section.mode === 'list'
               ? (section.items?.length ?? 0)
               : Number(Boolean(section.text)),
-      })),
-    ],
-    [editor.resume, moduleTitle, t],
+      };
+    });
+    const customMap = new Map(customList.map((entry) => [entry.key as ActiveSectionKey, entry]));
+    const byKey = new Map<ActiveSectionKey, { key: StudioModuleKey; label: string; count: number }>([
+      ...standardMap.entries(),
+      ...customMap.entries(),
+    ]);
+
+    const orderedActive: Array<{ key: StudioModuleKey; label: string; count: number }> = [];
+    const seen = new Set<StudioModuleKey>(['personal']);
+    const activeList = Array.isArray(editor.activeSections) ? editor.activeSections : [];
+    for (const activeKey of activeList) {
+      const entry = byKey.get(activeKey);
+      if (entry && !seen.has(entry.key)) {
+        seen.add(entry.key);
+        orderedActive.push(entry);
+      }
+    }
+
+    const inactiveStandard = sectionOrder
+      .filter((key) => !seen.has(key))
+      .map((key) => standardMap.get(key)!)
+      .filter(Boolean);
+    const inactiveCustom = customList.filter((entry) => !seen.has(entry.key));
+
+    return [
+      { key: 'personal' as const, label: moduleTitle('personal'), count: 0 },
+      ...orderedActive,
+      ...inactiveStandard,
+      ...inactiveCustom,
+    ];
+  }, [editor.activeSections, editor.resume, moduleTitle, t]);
+
+  const { activeSections: currentActiveSections, reorderSections } = editor;
+
+  const moveSection = useCallback(
+    (key: ActiveSectionKey, direction: 'up' | 'down') => {
+      if (!Array.isArray(currentActiveSections)) return;
+      const index = currentActiveSections.indexOf(key);
+      if (index === -1) return;
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= currentActiveSections.length) return;
+      const nextOrder = [...currentActiveSections];
+      const [moved] = nextOrder.splice(index, 1);
+      if (!moved) return;
+      nextOrder.splice(targetIndex, 0, moved);
+      reorderSections(nextOrder);
+    },
+    [currentActiveSections, reorderSections],
   );
 
   const handleFieldFocus = useCallback(
@@ -411,6 +465,7 @@ export const usePCStudioController = (editor: UseEditorPageControllerResult) => 
     moduleTitle,
     modulesController,
     selectModule,
+    moveSection,
     createCustomModule,
     removeCustomSection: editor.removeCustomSection,
     captureEditorSelection,

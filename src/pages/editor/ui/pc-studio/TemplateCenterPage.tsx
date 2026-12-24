@@ -3,6 +3,7 @@ import './TemplateCenterPage.css';
 
 import type { ActiveSectionKey, ResumeData } from '@entities/resume';
 import type { ResumeTemplate } from '@entities/template';
+import { resolveTemplateCopy } from '@features/editor-shell';
 import { ResumePreview } from '@features/resume-preview';
 import { useI18n } from '@shared/i18n';
 import { StudioIcon } from '@shared/ui/icons';
@@ -18,6 +19,7 @@ type TemplateCenterPageProps = {
   displayedFallbackTemplateName: string;
   onBackToWorkspace: () => void;
   onManageTemplates: (trigger: HTMLButtonElement) => void;
+  onApplyTemplate?: (template: ResumeTemplate) => void;
 };
 
 type TemplateSource = 'built-in' | 'custom';
@@ -62,6 +64,7 @@ const TemplateCenterPage = ({
   displayedFallbackTemplateName,
   onBackToWorkspace,
   onManageTemplates,
+  onApplyTemplate,
 }: TemplateCenterPageProps) => {
   const { t } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
@@ -119,15 +122,26 @@ const TemplateCenterPage = ({
   const missingCurrent = !currentEntry;
   const searchValue = searchQuery.trim().toLocaleLowerCase();
 
+  const getEntryCopy = (entry: TemplateEntry) =>
+    resolveTemplateCopy(entry.template, entry.source === 'custom', t);
+
   const filteredEntries = useMemo(() => {
     return entries.filter((entry) => {
       if (activeGroup !== 'all' && entry.source !== activeGroup) return false;
       if (!searchValue) return true;
-      const name = entry.template.name.toLocaleLowerCase();
-      const description = getSafeDescription(entry.template).toLocaleLowerCase();
-      return name.includes(searchValue) || description.includes(searchValue);
+      const localized = resolveTemplateCopy(entry.template, entry.source === 'custom', t);
+      const rawName = entry.template.name.toLocaleLowerCase();
+      const rawDescription = getSafeDescription(entry.template).toLocaleLowerCase();
+      const localizedName = localized.name.toLocaleLowerCase();
+      const localizedDescription = localized.description.toLocaleLowerCase();
+      return (
+        localizedName.includes(searchValue) ||
+        localizedDescription.includes(searchValue) ||
+        rawName.includes(searchValue) ||
+        rawDescription.includes(searchValue)
+      );
     });
-  }, [activeGroup, entries, searchValue]);
+  }, [activeGroup, entries, searchValue, t]);
 
   const builtInEntries = filteredEntries.filter((entry) => entry.source === 'built-in');
   const customEntries = filteredEntries.filter((entry) => entry.source === 'custom');
@@ -196,7 +210,8 @@ const TemplateCenterPage = ({
   const renderTemplateCard = (entry: TemplateEntry, index: number) => {
     const { template, source } = entry;
     const isCurrent = entry === currentEntry;
-    const description = getSafeDescription(template);
+    const { name: resolvedName, description: resolvedDescription } = getEntryCopy(entry);
+    const description = resolvedDescription || getSafeDescription(template);
     const nameId = `pc-template-${source}-${index}-name`;
 
     return (
@@ -213,7 +228,7 @@ const TemplateCenterPage = ({
           <div className="pc-template-card__content">
             <div className="pc-template-card__heading-row">
               <h3 className="pc-template-card__name" id={nameId}>
-                {template.name || t('template.gallery.unnamedTemplate')}
+                {resolvedName || t('template.gallery.unnamedTemplate')}
               </h3>
               {isCurrent && (
                 <span className="pc-template-card__current" role="status">
@@ -237,14 +252,27 @@ const TemplateCenterPage = ({
               ? t('template.gallery.currentlyApplied')
               : t('template.gallery.notCurrentlyApplied')}
           </span>
-          <button
-            type="button"
-            className="pc-template-center__button pc-template-center__button--secondary"
-            data-template-detail-trigger={entry.key}
-            onClick={() => openDetails(entry)}
-          >
-            {t('template.gallery.viewDetails')}
-          </button>
+          <div className="pc-template-card__action-buttons">
+            <button
+              type="button"
+              className="pc-template-center__button pc-template-center__button--secondary"
+              data-template-detail-trigger={entry.key}
+              onClick={() => openDetails(entry)}
+            >
+              {t('template.gallery.viewDetails')}
+            </button>
+            {onApplyTemplate && (
+              <button
+                type="button"
+                className="pc-template-center__button pc-template-center__button--primary"
+                data-testid={`pc-template-apply-${template.id}`}
+                disabled={isCurrent}
+                onClick={() => onApplyTemplate(template)}
+              >
+                {isCurrent ? t('template.gallery.current') : t('template.gallery.applyTemplate')}
+              </button>
+            )}
+          </div>
         </div>
       </article>
     );
@@ -315,7 +343,12 @@ const TemplateCenterPage = ({
   ];
 
   return (
-    <main className="pc-template-center" data-testid="pc-template-center" ref={pageRef}>
+    <main
+      id="pc-template-center"
+      className="pc-template-center"
+      data-testid="pc-template-center"
+      ref={pageRef}
+    >
       <div className="pc-template-center__inner">
         <header className="pc-template-center__header">
           <div className="pc-template-center__heading-copy">
@@ -396,9 +429,24 @@ const TemplateCenterPage = ({
                 <strong>{t('template.gallery.previewOnly')}</strong>
                 <p>{t('template.gallery.livePreviewNotice')}</p>
               </div>
-              <h2 id="pc-template-live-preview-name" className="pc-template-live-preview__name">
-                {candidateEntry.template.name || t('template.gallery.unnamedTemplate')}
-              </h2>
+              <div className="pc-template-live-preview__bar">
+                <h2 id="pc-template-live-preview-name" className="pc-template-live-preview__name">
+                  {getEntryCopy(candidateEntry).name || t('template.gallery.unnamedTemplate')}
+                </h2>
+                {onApplyTemplate && (
+                  <button
+                    type="button"
+                    className="pc-template-center__button pc-template-center__button--primary"
+                    data-testid="pc-template-preview-apply"
+                    disabled={candidateEntry === currentEntry}
+                    onClick={() => onApplyTemplate(candidateEntry.template)}
+                  >
+                    {candidateEntry === currentEntry
+                      ? t('template.gallery.currentlyApplied')
+                      : t('template.gallery.applyTemplate')}
+                  </button>
+                )}
+              </div>
               <div
                 className="pc-template-live-preview__paper"
                 role="region"
@@ -454,10 +502,11 @@ const TemplateCenterPage = ({
                   )}
                 </p>
                 <h2 id="pc-template-detail-name" className="pc-template-detail__name">
-                  {selectedEntry.template.name || t('template.gallery.unnamedTemplate')}
+                  {getEntryCopy(selectedEntry).name || t('template.gallery.unnamedTemplate')}
                 </h2>
                 <p className="pc-template-detail__description">
-                  {getSafeDescription(selectedEntry.template) ||
+                  {getEntryCopy(selectedEntry).description ||
+                    getSafeDescription(selectedEntry.template) ||
                     t('template.gallery.noDescription')}
                 </p>
                 <p className="pc-template-detail__status" role="status">
@@ -482,9 +531,26 @@ const TemplateCenterPage = ({
                   </div>
                 </dl>
                 <div className="pc-template-detail__actions">
+                  {onApplyTemplate && (
+                    <button
+                      type="button"
+                      className="pc-template-center__button pc-template-center__button--primary"
+                      data-testid="pc-template-detail-apply"
+                      disabled={selectedEntry === currentEntry}
+                      onClick={() => onApplyTemplate(selectedEntry.template)}
+                    >
+                      {selectedEntry === currentEntry
+                        ? t('template.gallery.currentlyApplied')
+                        : t('template.gallery.applyTemplate')}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="pc-template-center__button pc-template-center__button--primary"
+                    className={`pc-template-center__button ${
+                      onApplyTemplate
+                        ? 'pc-template-center__button--secondary'
+                        : 'pc-template-center__button--primary'
+                    }`}
                     disabled={!canRenderLivePreview(selectedEntry.template)}
                     onClick={() => openPreview(selectedEntry)}
                   >

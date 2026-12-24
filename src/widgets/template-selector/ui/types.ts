@@ -11,7 +11,7 @@ export type TemplateSelectorProps = {
   activeId: string;
   onStyleChange: (template: ResumeTemplate) => void;
   onLoadSample: (template: ResumeTemplate) => void;
-  onSaveTemplate?: (template: TemplateUpdatePayload) => void;
+  onSaveTemplate?: (template: TemplateUpdatePayload) => boolean | void;
   onDeleteTemplate?: (id: string) => void;
   onUpdateTemplate?: (id: string, updates: TemplateUpdatePayload) => void;
   onReady?: () => void;

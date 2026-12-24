@@ -275,4 +275,21 @@ describe('editor destructive actions', () => {
     expect(confirm).not.toHaveBeenCalled();
     expect(options.commitPreparedImport).not.toHaveBeenCalled();
   });
+
+  it('invokes print synchronously and reports PRINT_FAILED when printing throws', () => {
+    const printSpy = vi.fn();
+    vi.stubGlobal('print', printSpy);
+    const options = { ...createOptions(), isLargeScreen: false };
+    const { result } = renderHook(() => useEditorIoActions(options), { wrapper });
+
+    act(() => result.current.handlePrint());
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    expect(options.setMobileView).not.toHaveBeenCalled();
+
+    printSpy.mockImplementationOnce(() => {
+      throw new Error('print blocked');
+    });
+    act(() => result.current.handlePrint());
+    expect(useFeedbackStore.getState().items.at(-1)?.tone).toBe('error');
+  });
 });

@@ -177,8 +177,10 @@ src/
 
 ## 数据与隐私 🔐
 
-- 纯前端应用，不依赖任何后端服务与数据库，不上传你的简历数据。
-- 正式持久化键：
+- **本地优先、无 Inkless Cat 后端**：核心简历编辑、本地持久化、JSON/Markdown 导入导出与 PDF 打印均在浏览器本地完成，不依赖任何 Inkless Cat 后端服务或数据库，也不向 Inkless Cat 上传数据。
+- **可选 BYOK AI 功能的数据流向**：当你主动在“AI 设置”中配置自定义的 OpenAI 兼容模型服务（如 OpenAI、DeepSeek、OpenRouter、Azure OpenAI 或本地 Ollama/vLLM）并触发 AI 润色、AI 访谈追问、事实提取或草稿表达优化时，**所选简历字段或访谈回答会直接从浏览器发送至你自行配置的 API 端点**，受该服务提供方的隐私政策约束（使用本机 `localhost` / `127.0.0.1` 端点时数据留在本地）。
+- **API Key 仅保存在当前页面会话内存中**：不会写入 `localStorage`、`sessionStorage` 或任何导出的简历/工作区 JSON 文件，刷新或关闭标签页后自动清除。
+- 正式本地持久化键：
   - `inkless-cat/resume-store`
   - `inkless-cat/ui-store`
 - 旧版 key（如 `inkless-cat-data`、`resume-studio-data` 等）只在迁移阶段读取，成功后会被清理。

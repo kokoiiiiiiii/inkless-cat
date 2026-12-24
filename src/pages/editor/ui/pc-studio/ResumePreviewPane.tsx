@@ -5,6 +5,7 @@ import type { RegisterSectionRef } from '@features/resume-preview';
 import { ResumePreview } from '@features/resume-preview';
 import { useI18n } from '@shared/i18n';
 import { StudioIcon } from '@shared/ui/icons';
+import { useEffect, useState } from 'react';
 
 import {
   PC_PREVIEW_A4_HEIGHT,
@@ -13,6 +14,46 @@ import {
   PC_PREVIEW_MIN_ZOOM,
   usePCPreviewZoom,
 } from './usePCPreviewZoom';
+
+const useIsPrintMedia = (): boolean => {
+  const [isPrintMedia, setIsPrintMedia] = useState(() =>
+    typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia('print').matches : false,
+  );
+
+  useEffect(() => {
+    const mediaQuery =
+      typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia('print') : null;
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      setIsPrintMedia(event.matches);
+    };
+    const handleBeforePrint = () => {
+      setIsPrintMedia(true);
+    };
+    const handleAfterPrint = () => {
+      setIsPrintMedia(false);
+    };
+
+    if (mediaQuery) {
+      setIsPrintMedia(mediaQuery.matches);
+      if (typeof mediaQuery.addEventListener === 'function') {
+        mediaQuery.addEventListener('change', handleMediaChange);
+      }
+    }
+
+    globalThis.addEventListener?.('beforeprint', handleBeforePrint);
+    globalThis.addEventListener?.('afterprint', handleAfterPrint);
+
+    return () => {
+      if (mediaQuery && typeof mediaQuery.removeEventListener === 'function') {
+        mediaQuery.removeEventListener('change', handleMediaChange);
+      }
+      globalThis.removeEventListener?.('beforeprint', handleBeforePrint);
+      globalThis.removeEventListener?.('afterprint', handleAfterPrint);
+    };
+  }, []);
+
+  return isPrintMedia;
+};
 
 type ResumePreviewPaneProps = {
   visible: boolean;
@@ -40,6 +81,7 @@ const ResumePreviewPane = ({
   onReturnToEdit,
 }: ResumePreviewPaneProps) => {
   const { t } = useI18n();
+  const isPrintMedia = useIsPrintMedia();
   const {
     zoom,
     zoomPercent,
@@ -54,12 +96,47 @@ const ResumePreviewPane = ({
     setFitWidth,
   } = usePCPreviewZoom();
 
+  const isHidden = !visible && !isPrintMedia;
+  const stageStyle = isPrintMedia
+    ? {
+        display: 'block',
+        position: 'static' as const,
+        width: '100%',
+        height: 'auto',
+        margin: 0,
+      }
+    : {
+        display: 'block',
+        position: 'relative' as const,
+        height: naturalHeight * zoom.scale,
+        width: PC_PREVIEW_A4_WIDTH * zoom.scale,
+        margin: '0 auto',
+      };
+  const paperStyle = isPrintMedia
+    ? {
+        position: 'static' as const,
+        width: '100%',
+        minHeight: 0,
+        height: 'auto',
+        transform: 'none',
+      }
+    : {
+        position: 'absolute' as const,
+        top: 0,
+        left: 0,
+        width: PC_PREVIEW_A4_WIDTH,
+        minHeight: PC_PREVIEW_A4_HEIGHT,
+        transform: `scale(${zoom.scale})`,
+        transformOrigin: 'top left',
+      };
+
   return (
     <section
       className={`pc-preview-pane ${visible ? '' : 'is-hidden'}`}
       aria-label={t('editor.pcStudio.previewModule')}
       data-testid="pc-preview-pane"
-      aria-hidden={!visible}
+      aria-hidden={isHidden}
+      inert={isHidden || undefined}
       data-zoom-mode={zoom.mode}
       data-effective-scale={zoom.scale}
       data-container-width={containerSize.width}
@@ -133,28 +210,14 @@ const ResumePreviewPane = ({
         <div
           className="pc-preview-stage"
           ref={stageRef}
-          style={{
-            display: 'block',
-            position: 'relative',
-            height: naturalHeight * zoom.scale,
-            width: PC_PREVIEW_A4_WIDTH * zoom.scale,
-            margin: '0 auto',
-          }}
+          style={stageStyle}
           data-testid="pc-preview-stage"
           data-zoom-scale={zoom.scale}
         >
           <div
             className="pc-preview-paper"
             ref={paperRef}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: PC_PREVIEW_A4_WIDTH,
-              minHeight: PC_PREVIEW_A4_HEIGHT,
-              transform: `scale(${zoom.scale})`,
-              transformOrigin: 'top left',
-            }}
+            style={paperStyle}
             data-testid="pc-preview-paper"
           >
             <ResumePreview

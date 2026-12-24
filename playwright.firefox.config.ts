@@ -1,7 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = process.env.CI ? 4174 : 5175;
+const isCI = Boolean(process.env.CI);
+const usePreview = isCI || process.env.PLAYWRIGHT_USE_PREVIEW === 'true';
+const port = Number(process.env.PLAYWRIGHT_PORT) || (isCI ? 4174 : 5175);
 const baseURL = `http://127.0.0.1:${port}`;
+const serverCommand = usePreview
+  ? `npm run preview -- --host 127.0.0.1 --port ${port} --strictPort`
+  : `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -16,9 +21,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
+    command: serverCommand,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !isCI && !usePreview,
     timeout: 30_000,
   },
 });

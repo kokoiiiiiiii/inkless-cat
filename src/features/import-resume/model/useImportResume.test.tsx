@@ -1,20 +1,31 @@
 import { createEmptyResume, useResumeStore } from '@entities/resume';
 import { DEFAULT_TEMPLATE_ID, type ResumeTemplate } from '@entities/template';
 import { useUIStore } from '@entities/ui';
-import { createDefaultWorkspace, type WorkspaceData } from '@entities/workspace';
+import {
+  createDefaultWorkspace,
+  getPersistenceHealth,
+  resetWorkspacePersistence,
+  type WorkspaceData,
+} from '@entities/workspace';
 import { RESUME_STORE_PERSIST_KEY, UI_STORE_PERSIST_KEY } from '@shared/lib/storage';
+import { useFeedbackStore } from '@shared/ui/feedback';
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useImportResume } from './useImportResume';
 
 const setupStores = () => {
+  resetWorkspacePersistence();
   const resume = createEmptyResume();
   resume.personal.fullName = 'Existing resume';
-  useResumeStore.getState().replaceState(resume, ['projects']);
-  useUIStore.getState().setTheme('light');
-  useUIStore.getState().setTemplateId(DEFAULT_TEMPLATE_ID);
-  useUIStore.getState().setCustomTemplates([]);
+  useResumeStore.getState().replaceState(resume, ['projects'], { history: 'clear' });
+  useUIStore.getState().replaceUIState({
+    theme: 'light',
+    templateId: DEFAULT_TEMPLATE_ID,
+    customTemplates: [],
+    resetPanels: true,
+    mobileView: 'editor',
+  });
 };
 
 const createWorkspace = (): WorkspaceData => {
@@ -36,10 +47,18 @@ const createWorkspace = (): WorkspaceData => {
 describe('workspace import transaction', () => {
   beforeEach(() => {
     localStorage.clear();
+    useFeedbackStore.getState().clearFeedback();
     setupStores();
   });
 
-  it('validates the full workspace before replacing either store', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    resetWorkspacePersistence();
+  });
+
+  it('validates the full workspace before replacing either store and writes at most once per store', () => {
     const { result } = renderHook(() => useImportResume());
     const prepared = result.current.prepareImportFromObject(createWorkspace());
 
@@ -47,11 +66,22 @@ describe('workspace import transaction', () => {
     expect(useResumeStore.getState().resume.personal.fullName).toBe('Existing resume');
     expect(useUIStore.getState().theme).toBe('light');
 
+    const setItemSpy = vi.spyOn(localStorage, 'setItem');
     if (prepared.ok) {
+      let outcome: ReturnType<typeof result.current.commitPreparedImport> | undefined;
       act(() => {
-        result.current.commitPreparedImport(prepared.value);
+        outcome = result.current.commitPreparedImport(prepared.value);
       });
+      expect(outcome?.ok).toBe(true);
+      if (outcome?.ok) {
+        expect(outcome.value.persisted).toBe(true);
+      }
     }
+
+    const resumeWrites = setItemSpy.mock.calls.filter(([key]) => key === RESUME_STORE_PERSIST_KEY);
+    const uiWrites = setItemSpy.mock.calls.filter(([key]) => key === UI_STORE_PERSIST_KEY);
+    expect(resumeWrites).toHaveLength(1);
+    expect(uiWrites).toHaveLength(1);
 
     expect(useResumeStore.getState().resume.personal.fullName).toBe('Imported resume');
     expect(useResumeStore.getState().activeSections).toEqual([]);
@@ -60,12 +90,19 @@ describe('workspace import transaction', () => {
     expect(useUIStore.getState().customTemplates[0]?.name).toBe('Imported template');
   });
 
-  it('restores the prior in-memory state if a commit action throws', () => {
+  it('restores all in-memory state including generation and revision counters if commit throws', () => {
+    const beforeState = useResumeStore.getState();
+    const beforeGeneration = beforeState.workspaceGeneration;
+    const beforeRevision = beforeState.workspaceRevision;
+    const beforeSummaryRevision = beforeState.personalSummaryRevision;
+
     const { result } = renderHook(() => useImportResume());
     const prepared = result.current.prepareImportFromObject(createWorkspace());
-    const setTheme = vi.spyOn(useUIStore.getState(), 'setTheme').mockImplementation(() => {
-      throw new Error('simulated commit failure');
-    });
+    const replaceUIState = vi
+      .spyOn(useUIStore.getState(), 'replaceUIState')
+      .mockImplementation(() => {
+        throw new Error('simulated commit failure');
+      });
 
     expect(prepared.ok).toBe(true);
     if (prepared.ok) {
@@ -77,13 +114,17 @@ describe('workspace import transaction', () => {
       expect(outcome?.ok).toBe(false);
     }
 
-    expect(useResumeStore.getState().resume.personal.fullName).toBe('Existing resume');
-    expect(useResumeStore.getState().activeSections).toEqual(['projects']);
+    const afterState = useResumeStore.getState();
+    expect(afterState.resume.personal.fullName).toBe('Existing resume');
+    expect(afterState.activeSections).toEqual(['projects']);
+    expect(afterState.workspaceGeneration).toBe(beforeGeneration);
+    expect(afterState.workspaceRevision).toBe(beforeRevision);
+    expect(afterState.personalSummaryRevision).toBe(beforeSummaryRevision);
     expect(useUIStore.getState().theme).toBe('light');
     expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).toContain('Existing resume');
     expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).not.toContain('Imported resume');
     expect(localStorage.getItem(UI_STORE_PERSIST_KEY)).toContain('"theme":"light"');
-    setTheme.mockRestore();
+    replaceUIState.mockRestore();
   });
 
   it('rolls back both stores and persisted keys when only the UI store write fails', () => {
@@ -116,6 +157,67 @@ describe('workspace import transaction', () => {
     expect(useUIStore.getState().templateId).toBe(DEFAULT_TEMPLATE_ID);
     expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).toBe(before.resume);
     expect(localStorage.getItem(UI_STORE_PERSIST_KEY)).toBe(before.ui);
+  });
+
+  it('reports persisted: false and emits a warning when localStorage is unavailable', () => {
+    const { result } = renderHook(() => useImportResume());
+    const prepared = result.current.prepareImportFromObject(createWorkspace());
+    vi.stubGlobal('localStorage', null);
+
+    expect(prepared.ok).toBe(true);
+    if (prepared.ok) {
+      let outcome: ReturnType<typeof result.current.commitPreparedImport> | undefined;
+      act(() => {
+        outcome = result.current.commitPreparedImport(prepared.value);
+      });
+      expect(outcome?.ok).toBe(true);
+      if (outcome?.ok) {
+        expect(outcome.value.persisted).toBe(false);
+      }
+    }
+
+    expect(useResumeStore.getState().resume.personal.fullName).toBe('Imported resume');
+    expect(useFeedbackStore.getState().items.some((item) => item.tone === 'error')).toBe(true);
+  });
+
+  it('unblocks and recovers a write-blocked store on valid import, and restores block if recovery write fails', async () => {
+    localStorage.setItem(RESUME_STORE_PERSIST_KEY, '{broken-json');
+    await useResumeStore.persist?.rehydrate();
+    expect(getPersistenceHealth().writesBlocked).toBe(true);
+
+    const { result } = renderHook(() => useImportResume());
+    const validWorkspaceJson = JSON.stringify(createWorkspace());
+
+    // First simulate a failing recovery write: corrupt raw value & write block must be restored!
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === RESUME_STORE_PERSIST_KEY && value.includes('Imported resume')) {
+        throw new DOMException('quota exceeded', 'QuotaExceededError');
+      }
+      return originalSetItem(key, value);
+    });
+
+    let failedOutcome: ReturnType<typeof result.current.recoverWithImport> | undefined;
+    act(() => {
+      failedOutcome = result.current.recoverWithImport(validWorkspaceJson);
+    });
+    expect(failedOutcome?.ok).toBe(false);
+    expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).toBe('{broken-json');
+    expect(getPersistenceHealth().writesBlocked).toBe(true);
+
+    // Now allow storage writes: valid import unblocks, persists, and clears blocked health!
+    setItemSpy.mockRestore();
+    let recoveredOutcome: ReturnType<typeof result.current.recoverWithImport> | undefined;
+    act(() => {
+      recoveredOutcome = result.current.recoverWithImport(validWorkspaceJson);
+    });
+    expect(recoveredOutcome?.ok).toBe(true);
+    if (recoveredOutcome?.ok) {
+      expect(recoveredOutcome.value.persisted).toBe(true);
+    }
+    expect(getPersistenceHealth().writesBlocked).toBe(false);
+    expect(getPersistenceHealth().status).toBe('ok');
+    expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).toContain('Imported resume');
   });
 
   it('rejects a workspace with any invalid custom template before changing either store', () => {

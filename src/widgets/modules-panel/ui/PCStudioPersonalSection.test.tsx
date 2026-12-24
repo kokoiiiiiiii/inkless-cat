@@ -70,4 +70,53 @@ describe('PCStudioPersonalSection editor lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restore editor' }));
     expect(screen.getByTestId<HTMLDetailsElement>('pc-personal-more').open).toBe(true);
   });
+
+  it('allows editing label, editing value, and deleting the very first custom contact extra (extras[0])', () => {
+    const onExtraChange = vi.fn();
+    const onExtraRemove = vi.fn();
+    const notifyFocus = vi.fn();
+    const personalWithOneExtra = {
+      ...createEmptyResume().personal,
+      extras: [{ id: 'ext-0', label: 'Website', value: 'https://example.com' }],
+    };
+
+    const { container } = render(
+      <I18nProvider>
+        <AIResumeEnhancementProvider provider={provider}>
+          <PCStudioPersonalSection
+            personal={personalWithOneExtra}
+            settings={settings}
+            onChange={vi.fn()}
+            notifyFocus={notifyFocus}
+            onExtraAdd={vi.fn()}
+            onExtraChange={onExtraChange}
+            onExtraRemove={onExtraRemove}
+            onSettingChange={vi.fn()}
+            moreFieldsOpen
+          />
+        </AIResumeEnhancementProvider>
+      </I18nProvider>,
+    );
+
+    const labelInput = container.querySelector<HTMLInputElement>(
+      '[data-studio-field-id="personal.extras.ext-0.label"]',
+    );
+    const valueInput = container.querySelector<HTMLInputElement>(
+      '[data-studio-field-id="personal.extras.ext-0.value"]',
+    );
+    expect(labelInput).not.toBeNull();
+    expect(valueInput).not.toBeNull();
+
+    fireEvent.focus(labelInput!);
+    expect(notifyFocus).toHaveBeenCalledWith(
+      'personal',
+      'extra-ext-0',
+      'personal.extras.ext-0.label',
+    );
+    fireEvent.change(labelInput!, { target: { value: 'Portfolio' } });
+    expect(onExtraChange).toHaveBeenCalledWith('ext-0', 'label', 'Portfolio');
+
+    fireEvent.click(screen.getByRole('button', { name: '删除' }));
+    expect(onExtraRemove).toHaveBeenCalledWith('ext-0');
+  });
 });

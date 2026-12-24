@@ -27,7 +27,7 @@ type CustomSectionEditorProps = {
   section: ResumeCustomSection;
   onTitleChange: (sectionId: string, value: string) => void;
   onModeChange: (sectionId: string, mode: ResumeCustomSection['mode']) => void;
-  onItemsChange: (sectionId: string, value: string) => void;
+  onItemsChange: (sectionId: string, value: string) => boolean | void;
   onFieldChange: (
     sectionId: string,
     fieldId: string,
@@ -80,16 +80,7 @@ const CustomSectionEditor = memo(
     };
 
     const handleDeleteModule = () => {
-      const shouldRemove =
-        typeof globalThis === 'undefined' ||
-        globalThis.confirm(
-          t('modules.customSection.confirmDelete', {
-            name: section.title || t('modules.customSection.untitled'),
-          }),
-        );
-      if (shouldRemove) {
-        onRemove?.(section.id);
-      }
+      onRemove?.(section.id);
     };
 
     if (isStudio) {

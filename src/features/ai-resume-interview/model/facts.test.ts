@@ -432,4 +432,58 @@ describe('resume facts and interview provenance', () => {
       new FactExtractionError('input_too_long'),
     );
   });
+
+  it('prioritizes targetRole and basics answers when total answers exceed MAX_FACT_INPUT_ANSWERS', () => {
+    const questions = [
+      {
+        id: 'q-target',
+        phase: 'targetRole' as const,
+        content: 'Target role?',
+        source: 'template' as const,
+        followUpIndex: 0,
+        createdAt: 1,
+      },
+      {
+        id: 'q-basics',
+        phase: 'basics' as const,
+        content: 'Basics?',
+        source: 'template' as const,
+        followUpIndex: 0,
+        createdAt: 2,
+      },
+      ...Array.from({ length: 14 }, (_, idx) => ({
+        id: `q-work-${idx}`,
+        phase: 'work' as const,
+        content: `Work ${idx}?`,
+        source: 'template' as const,
+        followUpIndex: idx,
+        createdAt: 3 + idx,
+      })),
+    ];
+    const answers = questions.map((question, idx) => ({
+      id: `a-${question.id}`,
+      questionId: question.id,
+      text: `Answer ${idx}`,
+      skipped: false,
+      createdAt: 10 + idx,
+      updatedAt: 10 + idx,
+    }));
+    const session = makeSession({ questions, answers });
+    const selected = selectFactExtractionInput(session);
+
+    expect(selected.includedAnswers).toHaveLength(12);
+    expect(selected.omittedAnswerCount).toBe(4);
+    const includedIds = selected.includedAnswers.map((answer) => getAnswerId(answer));
+    expect(includedIds).toContain('a-q-target');
+    expect(includedIds).toContain('a-q-basics');
+    expect(includedIds.at(-1)).toBe('a-q-work-13');
+  });
+
+  it('unwraps a single outer markdown JSON fence before parsing fact extraction output', () => {
+    const session = makeSession();
+    const fenced = `\`\`\`json\n${JSON.stringify({ facts: [targetRoleCandidate()] })}\n\`\`\``;
+    const facts = parseFactExtractionResponse(fenced, session, session.answers, 25);
+    expect(facts).toHaveLength(1);
+    expect(facts[0]?.value).toBe('后端工程师');
+  });
 });

@@ -188,6 +188,7 @@ export const CustomTemplateControls = ({
       event.currentTarget.blur();
     } else if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       setNameDraft(template.name);
       setNameError('');
     }

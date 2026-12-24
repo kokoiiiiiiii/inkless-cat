@@ -38,7 +38,7 @@ type ResumeSectionProps = {
     index: number,
     field: string,
     value: string,
-  ) => void;
+  ) => boolean | void;
   notifyFocus: SectionFocusHandler;
   stableFieldIdentity?: boolean;
   presentation?: SectionPresentation;
@@ -390,6 +390,9 @@ const ResumeSection = memo(
         }
         if (sectionKey === 'projects' && field === 'summary') {
           return t('editor.pcStudio.projectSummary');
+        }
+        if (sectionKey === 'projects' && field === 'highlights') {
+          return t('editor.pcStudio.projectHighlights');
         }
       }
       const key = labelMap[field];

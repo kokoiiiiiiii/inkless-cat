@@ -3,20 +3,43 @@ import { MAX_CUSTOM_TEMPLATES } from '@shared/lib/limits';
 import {
   getLocalStorage,
   getPersistedValueSizeBytes,
+  getRecoveryKey,
   isBrowser,
+  isQuotaExceededError,
   MAX_PERSISTED_ITEM_SIZE_BYTES,
   RESUME_STORE_PERSIST_KEY,
   StorageIssueError,
   UI_STORE_PERSIST_KEY,
 } from '@shared/lib/storage';
+import {
+  clearRecoveryBackup,
+  getPersistenceHealth,
+  readRawPersistedData,
+  readRecoveryBackup,
+  refreshPersistenceHealth,
+  registerExternalBlockCheck,
+  resetAndUnblockStorage,
+  subscribePersistenceHealth,
+  unblockPersistenceWrites,
+} from '@shared/lib/store';
 import { useFeedbackStore } from '@shared/ui/feedback';
 
 import { migrateResume } from '../../resume/migrations/resume';
 import { type ActiveSectionKey, sanitizeSections } from '../../resume/selectors';
-import { DEFAULT_TEMPLATE_ID } from '../../template/lib/constants';
+import { BUILT_IN_TEMPLATE_ID_SET, DEFAULT_TEMPLATE_ID } from '../../template/lib/constants';
 import { migrateTemplate } from '../../template/migrations/template';
 import type { ResumeTemplate } from '../../template/types';
 import { createDefaultWorkspace } from './defaults';
+
+export {
+  clearRecoveryBackup,
+  getPersistenceHealth,
+  readRawPersistedData,
+  readRecoveryBackup,
+  resetAndUnblockStorage,
+  subscribePersistenceHealth,
+  unblockPersistenceWrites,
+};
 
 type ThemeMode = 'light' | 'dark';
 
@@ -50,6 +73,15 @@ export type PersistedUIStoreState = {
   customTemplates: ResumeTemplate[];
 };
 
+export type RawPersistenceBackup = {
+  exportedAt: string;
+  resumeRaw: string | null;
+  uiRaw: string | null;
+  resumeRecovery: string | null;
+  uiRecovery: string | null;
+  legacy: Record<string, string>;
+};
+
 export const RESUME_STORE_PERSIST_VERSION = 1;
 export const UI_STORE_PERSIST_VERSION = 1;
 
@@ -68,15 +100,49 @@ const LEGACY_STORAGE_KEYS = [
 
 let legacyStorageMigrationComplete = false;
 let legacyStorageMigrationBlocked = false;
+let legacyStorageMigrationError: StorageIssueError | null = null;
 const lastFeedbackByKind = new Map<string, number>();
 
-export const reportPersistenceIssue = (error: StorageIssueError) => {
-  const dedupeKey = error.kind;
+registerExternalBlockCheck(() => ({
+  blocked: legacyStorageMigrationBlocked,
+  errorKind: legacyStorageMigrationError?.kind ?? null,
+  errorMessage: legacyStorageMigrationError?.message ?? null,
+}));
+
+const isEnglishRuntimeLocale = (): boolean => {
+  if (typeof document !== 'undefined') {
+    const activeLocale = document.documentElement?.dataset?.locale?.trim().toLowerCase();
+    if (activeLocale) {
+      return activeLocale.startsWith('en');
+    }
+  }
+  return resolveInitialLocale() === 'en';
+};
+
+export const isLegacyMigrationBlocked = (): boolean => legacyStorageMigrationBlocked;
+
+export const getLegacyMigrationError = (): StorageIssueError | null => legacyStorageMigrationError;
+
+export const clearLegacyMigrationBlock = (): void => {
+  legacyStorageMigrationBlocked = false;
+  legacyStorageMigrationError = null;
+  refreshPersistenceHealth();
+};
+
+export const restoreLegacyMigrationBlock = (error?: StorageIssueError | null): void => {
+  legacyStorageMigrationBlocked = true;
+  legacyStorageMigrationError =
+    error ?? new StorageIssueError('corrupt', 'Legacy storage migration is blocked.');
+  refreshPersistenceHealth();
+};
+
+export const reportPersistenceIssue = (error: StorageIssueError, scope = 'workspace') => {
+  const dedupeKey = `${scope}:${error.kind}`;
   const now = Date.now();
   if (now - (lastFeedbackByKind.get(dedupeKey) ?? 0) < 5000) return;
   lastFeedbackByKind.set(dedupeKey, now);
 
-  const english = resolveInitialLocale() === 'en';
+  const english = isEnglishRuntimeLocale();
   const messages = {
     unavailable: english
       ? 'Browser storage is unavailable. Your latest edits are only in this session; export your resume before leaving.'
@@ -87,6 +153,9 @@ export const reportPersistenceIssue = (error: StorageIssueError) => {
     write: english
       ? 'The latest edits could not be saved locally. Export your resume and check available browser storage.'
       : '最新修改未能保存到本地；请导出简历并检查浏览器存储空间。',
+    quota: english
+      ? 'Browser storage quota is full. Export a backup, remove large photos or unused custom templates, and try again.'
+      : '浏览器本地存储空间已满。请先导出备份，清理大尺寸头像或多余的自定义模板后再试。',
     remove: english
       ? 'Old local data could not be removed. Your current data remains available.'
       : '旧版本地数据未能清理，当前数据仍可使用。',
@@ -123,17 +192,37 @@ const readRequiredJson = (raw: string, label: string): unknown => {
   }
 };
 
-const parsePersistedEnvelope = (raw: string | null, label: string): PersistedEnvelope | null => {
+const parsePersistedEnvelope = (
+  raw: string | null,
+  label: string,
+  maxVersion: number,
+): PersistedEnvelope | null => {
   if (raw === null) return null;
   const parsed = readRequiredJson(raw, label);
   if (!isRecord(parsed) || !('state' in parsed)) {
     throw corruptDataError(`${label} persisted envelope is invalid.`);
   }
   const version = typeof parsed.version === 'number' ? parsed.version : 0;
-  if (!Number.isInteger(version) || version < 0) {
-    throw corruptDataError(`${label} persisted version is invalid.`);
+  if (!Number.isInteger(version) || version < 0 || version > maxVersion) {
+    throw corruptDataError(`${label} persisted version is invalid or unsupported.`);
   }
   return { state: parsed.state, version };
+};
+
+const readFirstNonEmptyLegacyItem = (
+  storage: Storage,
+  primaryKey: string,
+  fallbackKey: string,
+): string | null => {
+  const primary = storage.getItem(primaryKey);
+  if (primary !== null && primary.trim().length > 0) {
+    return primary;
+  }
+  const fallback = storage.getItem(fallbackKey);
+  if (fallback !== null) {
+    return fallback;
+  }
+  return primary;
 };
 
 const normalizeCustomTemplates = (
@@ -145,10 +234,18 @@ const normalizeCustomTemplates = (
     throw corruptDataError('Stored custom templates are invalid or exceed the allowed count.');
   }
 
+  const seenIds = new Set<string>();
   const normalized: ResumeTemplate[] = [];
   for (const template of value) {
     const result = migrateTemplate(template);
     if (result.ok) {
+      if (BUILT_IN_TEMPLATE_ID_SET.has(result.value.id) || seenIds.has(result.value.id)) {
+        onInvalidTemplate?.(
+          corruptDataError('A stored custom template had a conflicting id and was skipped.'),
+        );
+        continue;
+      }
+      seenIds.add(result.value.id);
       if (isRecord(template) && typeof template.name === 'string' && !template.name.trim()) {
         onInvalidTemplate?.(
           corruptDataError(
@@ -187,6 +284,17 @@ export const sanitizePersistedResumeStoreState = (value: unknown): PersistedResu
   };
 };
 
+export const resolveSafeTemplateId = (
+  candidateId: string,
+  customTemplates: readonly ResumeTemplate[],
+): string => {
+  const trimmed = candidateId.trim();
+  if (!trimmed) return DEFAULT_TEMPLATE_ID;
+  if (BUILT_IN_TEMPLATE_ID_SET.has(trimmed)) return trimmed;
+  if (customTemplates.some((template) => template.id === trimmed)) return trimmed;
+  return DEFAULT_TEMPLATE_ID;
+};
+
 export const sanitizePersistedUIStoreState = (
   value: unknown,
   onInvalidTemplate?: (error: StorageIssueError) => void,
@@ -196,18 +304,25 @@ export const sanitizePersistedUIStoreState = (
   }
 
   const defaults = createDefaultWorkspace();
-  const templateId = typeof value.templateId === 'string' ? value.templateId.trim() : '';
+  let hadInvalidTemplate = false;
+  const customTemplates = normalizeCustomTemplates(value.customTemplates, (error) => {
+    hadInvalidTemplate = true;
+    onInvalidTemplate?.(error);
+  });
+  const rawTemplateId = typeof value.templateId === 'string' ? value.templateId.trim() : '';
   return {
     theme: value.theme === 'dark' ? 'dark' : defaults.theme,
-    templateId: templateId || DEFAULT_TEMPLATE_ID,
-    customTemplates: normalizeCustomTemplates(value.customTemplates, onInvalidTemplate),
+    templateId: hadInvalidTemplate
+      ? resolveSafeTemplateId(rawTemplateId, customTemplates)
+      : rawTemplateId || defaults.templateId,
+    customTemplates,
   };
 };
 
 const createPersistedEnvelope = <T>(state: T, version: number) => ({ state, version });
 
 const readLegacyResume = (storage: Storage, defaults: PersistedResumeStoreState) => {
-  const raw = storage.getItem(STORAGE_KEY) ?? storage.getItem(LEGACY_KEYS.data);
+  const raw = readFirstNonEmptyLegacyItem(storage, STORAGE_KEY, LEGACY_KEYS.data);
   const resume =
     raw === null
       ? defaults.resume
@@ -222,7 +337,7 @@ const readLegacyResume = (storage: Storage, defaults: PersistedResumeStoreState)
           return resumeResult.value;
         })();
 
-  const sectionsRaw = storage.getItem(SECTIONS_KEY) ?? storage.getItem(LEGACY_KEYS.sections);
+  const sectionsRaw = readFirstNonEmptyLegacyItem(storage, SECTIONS_KEY, LEGACY_KEYS.sections);
   let sections: unknown[] | undefined;
   if (sectionsRaw !== null) {
     const parsedSections = readRequiredJson(sectionsRaw, 'Legacy active sections');
@@ -245,8 +360,11 @@ const readLegacyUi = (
   defaults: PersistedUIStoreState,
   onInvalidTemplate: (error: StorageIssueError) => void,
 ) => {
-  const rawTemplates =
-    storage.getItem(CUSTOM_TEMPLATES_KEY) ?? storage.getItem(LEGACY_KEYS.customTemplates);
+  const rawTemplates = readFirstNonEmptyLegacyItem(
+    storage,
+    CUSTOM_TEMPLATES_KEY,
+    LEGACY_KEYS.customTemplates,
+  );
   const customTemplates =
     rawTemplates === null
       ? []
@@ -260,7 +378,7 @@ const readLegacyUi = (
 
   return {
     theme: rawTheme === 'dark' ? 'dark' : defaults.theme,
-    templateId: rawTemplateId.trim() || DEFAULT_TEMPLATE_ID,
+    templateId: resolveSafeTemplateId(rawTemplateId, customTemplates),
     customTemplates,
   } satisfies PersistedUIStoreState;
 };
@@ -274,8 +392,10 @@ export const ensureLegacyStorageMigration = (
 
   const storage = getLocalStorage();
   if (!storage) {
-    legacyStorageMigrationBlocked = true;
-    onIssue(new StorageIssueError('unavailable', 'Browser storage is unavailable.'));
+    const issue = new StorageIssueError('unavailable', 'Browser storage is unavailable.');
+    legacyStorageMigrationError = issue;
+    refreshPersistenceHealth();
+    onIssue(issue);
     return false;
   }
 
@@ -283,14 +403,23 @@ export const ensureLegacyStorageMigration = (
     const hasLegacyData = LEGACY_STORAGE_KEYS.some((key) => storage.getItem(key) !== null);
     if (!hasLegacyData) {
       legacyStorageMigrationComplete = true;
+      legacyStorageMigrationError = null;
       return true;
     }
 
     const defaults = createDefaultWorkspace();
     const currentResumeRaw = storage.getItem(RESUME_STORE_PERSIST_KEY);
     const currentUIRaw = storage.getItem(UI_STORE_PERSIST_KEY);
-    const currentResumeEnvelope = parsePersistedEnvelope(currentResumeRaw, 'Resume store');
-    const currentUIEnvelope = parsePersistedEnvelope(currentUIRaw, 'UI store');
+    const currentResumeEnvelope = parsePersistedEnvelope(
+      currentResumeRaw,
+      'Resume store',
+      RESUME_STORE_PERSIST_VERSION,
+    );
+    const currentUIEnvelope = parsePersistedEnvelope(
+      currentUIRaw,
+      'UI store',
+      UI_STORE_PERSIST_VERSION,
+    );
 
     const resume = currentResumeEnvelope
       ? sanitizePersistedResumeStoreState(currentResumeEnvelope.state)
@@ -316,42 +445,122 @@ export const ensureLegacyStorageMigration = (
           reportInvalidTemplate,
         );
 
+    const serializedResume = JSON.stringify(
+      createPersistedEnvelope(resume, RESUME_STORE_PERSIST_VERSION),
+    );
+    const serializedUI = JSON.stringify(createPersistedEnvelope(ui, UI_STORE_PERSIST_VERSION));
+
+    if (
+      getPersistedValueSizeBytes(serializedResume) > MAX_PERSISTED_ITEM_SIZE_BYTES ||
+      getPersistedValueSizeBytes(serializedUI) > MAX_PERSISTED_ITEM_SIZE_BYTES
+    ) {
+      throw new StorageIssueError(
+        'too-large',
+        'Legacy migrated workspace exceeds the local storage safety limit.',
+      );
+    }
+
     if (hadInvalidTemplate) {
       const source =
         currentUIRaw ??
         storage.getItem(CUSTOM_TEMPLATES_KEY) ??
         storage.getItem(LEGACY_KEYS.customTemplates);
-      if (source !== null && storage.getItem(`${UI_STORE_PERSIST_KEY}/recovery`) === null) {
-        storage.setItem(`${UI_STORE_PERSIST_KEY}/recovery`, source);
+      const recoveryKey = getRecoveryKey(UI_STORE_PERSIST_KEY);
+      if (source !== null && storage.getItem(recoveryKey) === null) {
+        storage.setItem(recoveryKey, source);
       }
     }
 
-    storage.setItem(
-      RESUME_STORE_PERSIST_KEY,
-      JSON.stringify(createPersistedEnvelope(resume, RESUME_STORE_PERSIST_VERSION)),
-    );
-    storage.setItem(
-      UI_STORE_PERSIST_KEY,
-      JSON.stringify(createPersistedEnvelope(ui, UI_STORE_PERSIST_VERSION)),
-    );
+    storage.setItem(RESUME_STORE_PERSIST_KEY, serializedResume);
+    storage.setItem(UI_STORE_PERSIST_KEY, serializedUI);
     for (const key of LEGACY_STORAGE_KEYS) {
       storage.removeItem(key);
     }
 
     legacyStorageMigrationComplete = true;
+    legacyStorageMigrationBlocked = false;
+    legacyStorageMigrationError = null;
+    refreshPersistenceHealth();
     return true;
   } catch (error) {
-    legacyStorageMigrationBlocked = true;
-    onIssue(
+    const issue =
       error instanceof StorageIssueError
         ? error
-        : new StorageIssueError('corrupt', 'Legacy storage migration failed.', { cause: error }),
-    );
+        : isQuotaExceededError(error)
+          ? new StorageIssueError(
+              'quota',
+              'Legacy storage migration exceeded browser storage quota.',
+              { cause: error },
+            )
+          : new StorageIssueError('corrupt', 'Legacy storage migration failed.', { cause: error });
+    legacyStorageMigrationBlocked = true;
+    legacyStorageMigrationError = issue;
+    refreshPersistenceHealth();
+    onIssue(issue);
     return false;
   }
+};
+
+export const retryLegacyStorageMigration = (
+  onIssue: (error: StorageIssueError) => void = reportPersistenceIssue,
+): boolean => {
+  legacyStorageMigrationComplete = false;
+  legacyStorageMigrationBlocked = false;
+  legacyStorageMigrationError = null;
+  return ensureLegacyStorageMigration(onIssue);
+};
+
+export const exportRawPersistenceBackup = (): RawPersistenceBackup => {
+  const storage = getLocalStorage();
+  const legacy: Record<string, string> = {};
+  if (storage) {
+    for (const key of LEGACY_STORAGE_KEYS) {
+      try {
+        const value = storage.getItem(key);
+        if (value !== null) {
+          legacy[key] = value;
+        }
+      } catch {
+        // Ignore unreadable legacy keys while collecting best-effort backup.
+      }
+    }
+  }
+  return {
+    exportedAt: new Date().toISOString(),
+    resumeRaw: readRawPersistedData(RESUME_STORE_PERSIST_KEY),
+    uiRaw: readRawPersistedData(UI_STORE_PERSIST_KEY),
+    resumeRecovery: readRecoveryBackup(RESUME_STORE_PERSIST_KEY),
+    uiRecovery: readRecoveryBackup(UI_STORE_PERSIST_KEY),
+    legacy,
+  };
+};
+
+export const resetWorkspacePersistence = (): boolean => {
+  const storage = getLocalStorage();
+  let ok = true;
+  if (storage) {
+    for (const key of LEGACY_STORAGE_KEYS) {
+      try {
+        storage.removeItem(key);
+      } catch {
+        ok = false;
+      }
+    }
+  } else {
+    ok = false;
+  }
+
+  legacyStorageMigrationComplete = true;
+  legacyStorageMigrationBlocked = false;
+  legacyStorageMigrationError = null;
+  const resetResult = resetAndUnblockStorage([RESUME_STORE_PERSIST_KEY, UI_STORE_PERSIST_KEY]);
+  return ok && resetResult;
 };
 
 export const resetLegacyStorageMigrationForTests = () => {
   legacyStorageMigrationComplete = false;
   legacyStorageMigrationBlocked = false;
+  legacyStorageMigrationError = null;
+  lastFeedbackByKind.clear();
+  refreshPersistenceHealth();
 };

@@ -2,6 +2,7 @@ import { sectionOrder } from '@entities/module';
 import type { ResumeCustomSection, ResumeData } from '@entities/resume';
 import { resolveCustomTemplateTheme, type TemplateTheme } from '@entities/template';
 import { useI18n } from '@shared/i18n';
+import { normalizePhotoDataUrl } from '@shared/lib/urls';
 import type { CSSProperties } from 'react';
 import { useCallback, useMemo } from 'react';
 
@@ -71,12 +72,24 @@ export type UseResumePreviewStateResult = {
   accentStyle?: CSSProperties;
   accentBulletStyle?: CSSProperties;
   articleStyle: CSSProperties;
+  isTintedSurface: boolean;
   setSectionRef: (sectionKey: string, itemKey: string) => (node: HTMLElement | null) => void;
   registerSectionRef?: RegisterSectionRef;
   resolvedAccent?: string;
 };
 
 const clampPhotoSize = (value: number): number => Math.max(80, Math.min(value, 260));
+
+const PLAIN_WHITE_BACKGROUNDS = new Set([
+  '#fff',
+  '#ffffff',
+  'white',
+  'rgb(255, 255, 255)',
+  'rgb(255,255,255)',
+]);
+
+const isPlainWhiteColor = (value?: string): boolean =>
+  !value || PLAIN_WHITE_BACKGROUNDS.has(value.trim().toLowerCase());
 
 export const useResumePreviewState = ({
   resume,
@@ -110,7 +123,8 @@ export const useResumePreviewState = ({
   const photoSize = clampPhotoSize(Number(personalSettingsRaw.photoSize) || 120);
   const photoPosition: 'left' | 'right' =
     personalSettingsRaw.photoPosition === 'left' ? 'left' : 'right';
-  const shouldShowPhoto = showPhoto && Boolean(personal.photo);
+  const normalizedPhotoUrl = normalizePhotoDataUrl(personal.photo);
+  const shouldShowPhoto = showPhoto && Boolean(normalizedPhotoUrl);
 
   const extras = useMemo(
     () =>
@@ -235,6 +249,11 @@ export const useResumePreviewState = ({
     [resolvedAccent, resolvedTheme],
   );
 
+  const isTintedSurface =
+    templateStyle === 'classic' ||
+    templateStyle === 'creative' ||
+    !isPlainWhiteColor(resolvedTheme?.background);
+
   const articleStyle = useMemo<CSSProperties>(
     () => ({
       ...themeStyles.article,
@@ -283,6 +302,7 @@ export const useResumePreviewState = ({
     accentStyle,
     accentBulletStyle: accentStyle,
     articleStyle,
+    isTintedSurface,
     setSectionRef,
     registerSectionRef,
     resolvedAccent,

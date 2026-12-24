@@ -1,7 +1,8 @@
 import { createCustomSection } from '@entities/module';
 import { clone, createId } from '@shared/lib';
+import { normalizePhotoDataUrl } from '@shared/lib/urls';
 
-import { RESUME_SCHEMA_VERSION } from '../schema/resume';
+import { MAX_PHOTO_SIZE, MIN_PHOTO_SIZE, RESUME_SCHEMA_VERSION } from '../schema/resume';
 import type {
   ResumeAward,
   ResumeAwardInput,
@@ -43,6 +44,28 @@ const normalizeOptionalString = (value: string | undefined): string | undefined 
 const normalizeStringList = (value?: string[]): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 
+const normalizePhoto = (value: string | undefined): string | undefined => {
+  if (value === undefined) return undefined;
+  return normalizePhotoDataUrl(value) ?? '';
+};
+
+const deduplicateIds = <T extends { id: string }>(items: T[], prefix: string): T[] => {
+  if (items.length <= 1) return items;
+  const seen = new Set<string>();
+  return items.map((item) => {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      return item;
+    }
+    let nextId = createId(prefix);
+    while (seen.has(nextId)) {
+      nextId = createId(prefix);
+    }
+    seen.add(nextId);
+    return { ...item, id: nextId };
+  });
+};
+
 export const normalizeCustomField = (
   field?: ResumeCustomFieldInput | ResumeCustomField | null,
 ): ResumeCustomField => ({
@@ -56,6 +79,13 @@ export const normalizeCustomSection = (
 ): ResumeCustomSection => {
   if (!section) return createCustomSection();
   const mode = section.mode === 'fields' || section.mode === 'text' ? section.mode : 'list';
+  const rawFields = Array.isArray(section.fields)
+    ? section.fields.map((field) => ({
+        id: field?.id || createId('custom-field'),
+        label: typeof field?.label === 'string' ? field.label : '',
+        value: typeof field?.value === 'string' ? field.value : '',
+      }))
+    : [];
   const normalized: ResumeCustomSection = {
     id: section.id || createId('custom'),
     title: typeof section.title === 'string' ? section.title : '',
@@ -65,13 +95,7 @@ export const normalizeCustomSection = (
           .map((item) => (typeof item === 'string' ? item : ''))
           .filter((item): item is string => item !== undefined)
       : [],
-    fields: Array.isArray(section.fields)
-      ? section.fields.map((field) => ({
-          id: field?.id || createId('custom-field'),
-          label: typeof field?.label === 'string' ? field.label : '',
-          value: typeof field?.value === 'string' ? field.value : '',
-        }))
-      : [],
+    fields: deduplicateIds(rawFields, 'custom-field'),
     text: typeof section.text === 'string' ? section.text : '',
   };
   if (normalized.mode === 'fields' && normalized.fields.length === 0) {
@@ -161,10 +185,13 @@ const normalizePersonal = (personal: ResumePersonalInput | ResumePersonal): Resu
   phoneLabel: normalizeOptionalString(personal.phoneLabel),
   location: normalizeOptionalString(personal.location),
   locationLabel: normalizeOptionalString(personal.locationLabel),
-  photo: normalizeOptionalString(personal.photo),
+  photo: normalizePhoto(normalizeOptionalString(personal.photo)),
   summary: normalizeOptionalString(personal.summary),
   extras: Array.isArray(personal.extras)
-    ? personal.extras.map((item) => normalizePersonalExtra(item))
+    ? deduplicateIds(
+        personal.extras.map((item) => normalizePersonalExtra(item)),
+        'extra',
+      )
     : [],
 });
 
@@ -175,16 +202,32 @@ const normalizeSettings = (
     return undefined;
   }
 
+  const rawPhotoSize = settings.personal.photoSize;
+  const clampedPhotoSize =
+    typeof rawPhotoSize === 'number' && Number.isFinite(rawPhotoSize)
+      ? Math.min(MAX_PHOTO_SIZE, Math.max(MIN_PHOTO_SIZE, rawPhotoSize))
+      : undefined;
+
   return {
     personal: {
       showPhoto: settings.personal.showPhoto,
-      photoSize: settings.personal.photoSize,
+      photoSize: clampedPhotoSize,
       photoPosition: settings.personal.photoPosition,
     },
   };
 };
 
 export const normalizeResumeDraft = (draft: ResumeData): void => {
+  if (
+    draft.personal &&
+    typeof draft.personal.photo === 'string' &&
+    draft.personal.photo.length > 0
+  ) {
+    const safePhoto = normalizePhotoDataUrl(draft.personal.photo);
+    if (safePhoto === undefined) {
+      draft.personal.photo = '';
+    }
+  }
   if (!Array.isArray(draft.customSections)) {
     draft.customSections = [];
   }
@@ -196,36 +239,65 @@ export const normalizeResumeInput = (
   options: NormalizeOptions = {},
 ): ResumeData => {
   const source = options.clone ? clone(data) : data;
-  const normalized: ResumeData = {
+  return {
     schemaVersion: RESUME_SCHEMA_VERSION,
     personal: normalizePersonal(source.personal),
     socials: Array.isArray(source.socials)
-      ? source.socials.map((item) => normalizeSocial(item))
+      ? deduplicateIds(
+          source.socials.map((item) => normalizeSocial(item)),
+          'social',
+        )
       : [],
     experience: Array.isArray(source.experience)
-      ? source.experience.map((item) => normalizeExperience(item))
+      ? deduplicateIds(
+          source.experience.map((item) => normalizeExperience(item)),
+          'exp',
+        )
       : [],
     projects: Array.isArray(source.projects)
-      ? source.projects.map((item) => normalizeProject(item))
+      ? deduplicateIds(
+          source.projects.map((item) => normalizeProject(item)),
+          'proj',
+        )
       : [],
     education: Array.isArray(source.education)
-      ? source.education.map((item) => normalizeEducation(item))
+      ? deduplicateIds(
+          source.education.map((item) => normalizeEducation(item)),
+          'edu',
+        )
       : [],
-    skills: Array.isArray(source.skills) ? source.skills.map((item) => normalizeSkill(item)) : [],
+    skills: Array.isArray(source.skills)
+      ? deduplicateIds(
+          source.skills.map((item) => normalizeSkill(item)),
+          'skill',
+        )
+      : [],
     languages: Array.isArray(source.languages)
-      ? source.languages.map((item) => normalizeLanguage(item))
+      ? deduplicateIds(
+          source.languages.map((item) => normalizeLanguage(item)),
+          'lang',
+        )
       : [],
     interests: Array.isArray(source.interests)
-      ? source.interests.map((item) => normalizeInterest(item))
+      ? deduplicateIds(
+          source.interests.map((item) => normalizeInterest(item)),
+          'interest',
+        )
       : [],
-    awards: Array.isArray(source.awards) ? source.awards.map((item) => normalizeAward(item)) : [],
+    awards: Array.isArray(source.awards)
+      ? deduplicateIds(
+          source.awards.map((item) => normalizeAward(item)),
+          'award',
+        )
+      : [],
     customSections: Array.isArray(source.customSections)
-      ? source.customSections.map((section) => normalizeCustomSection(section))
+      ? deduplicateIds(
+          source.customSections.map((section) => normalizeCustomSection(section)),
+          'custom',
+        )
       : [],
     settings: normalizeSettings(source.settings),
   };
-  normalizeResumeDraft(normalized);
-  return normalized;
 };
 
 export const normalizeResumeSchema = (

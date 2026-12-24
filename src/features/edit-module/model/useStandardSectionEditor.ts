@@ -32,7 +32,11 @@ export const useStandardSectionEditor = (
   const { showError } = useAppFeedback();
   const reportLimitExceeded = useCallback(
     (limit: number) =>
-      showError(createAppError('LIMIT_EXCEEDED', t('common.errors.limitExceeded', { limit }))),
+      showError(
+        createAppError('LIMIT_EXCEEDED', t('common.errors.limitExceeded', { limit }), {
+          details: { limit },
+        }),
+      ),
     [showError, t],
   );
 
@@ -57,16 +61,16 @@ export const useStandardSectionEditor = (
     (section, index, field, rawValue) => {
       if (rawValue.length > MAX_RESUME_TEXT_LENGTH * MAX_SECTION_ITEMS) {
         reportLimitExceeded(MAX_RESUME_TEXT_LENGTH * MAX_SECTION_ITEMS);
-        return;
+        return false;
       }
       const values = cleanListInput(rawValue);
       if (values.length > MAX_SECTION_ITEMS) {
         reportLimitExceeded(MAX_SECTION_ITEMS);
-        return;
+        return false;
       }
       if (values.some((value) => value.length > MAX_RESUME_TEXT_LENGTH)) {
         reportLimitExceeded(MAX_RESUME_TEXT_LENGTH);
-        return;
+        return false;
       }
       updateDraft((draft) => {
         const sectionList = ensureSectionList(draft, section);
@@ -75,6 +79,7 @@ export const useStandardSectionEditor = (
           target[field] = values;
         }
       });
+      return true;
     },
     [reportLimitExceeded, updateDraft],
   );

@@ -1,9 +1,11 @@
 import { createEmptyResume } from '@entities/resume';
 import { LOCALE_KEY } from '@shared/i18n/config';
+import { isErr } from '@shared/lib/result';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { DEFAULT_TEMPLATE_ID } from '../lib/constants';
 import { resumeTemplateInputSchema } from '../schema/template';
-import { migrateTemplate } from './template';
+import { migrateTemplate, migrateTemplates } from './template';
 
 const createLegacyTemplate = (name: string) => {
   const sample = createEmptyResume();
@@ -60,5 +62,21 @@ describe('migrateTemplate', () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.value.name).toBe('Keep My Name');
+  });
+
+  it('rejects duplicate custom template IDs and collisions with built-in template IDs', () => {
+    const duplicateResult = migrateTemplates([
+      createLegacyTemplate('Template A'),
+      createLegacyTemplate('Template B'),
+    ]);
+    expect(isErr(duplicateResult)).toBe(true);
+
+    const builtInCollision = migrateTemplates([
+      {
+        ...createLegacyTemplate('Hijacked Built-in'),
+        id: DEFAULT_TEMPLATE_ID,
+      },
+    ]);
+    expect(isErr(builtInCollision)).toBe(true);
   });
 });

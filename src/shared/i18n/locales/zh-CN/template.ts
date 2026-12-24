@@ -20,6 +20,7 @@ export const template = {
     namePlaceholder: '自定义模板',
     unnamedName: '未命名模板',
     descriptionPlaceholder: '模板用途说明',
+    defaultDescription: '用户自定义模板',
   },
   validation: {
     nameRequired: '模板名称不能为空；已恢复上一个有效名称。',
@@ -117,6 +118,8 @@ export const template = {
     noDescription: '暂无描述。',
     unnamedTemplate: '未命名模板',
     viewDetails: '查看详情',
+    applyTemplate: '应用模板',
+    templateApplied: '已应用模板“{name}”。',
     backToGallery: '返回模板库',
     backToWorkspace: '返回工作区',
     manageTemplates: '管理模板',

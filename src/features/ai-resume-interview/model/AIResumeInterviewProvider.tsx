@@ -1,6 +1,6 @@
 import { useI18n } from '@shared/i18n';
 import { LazyChunkBoundary } from '@shared/ui/LazyChunkBoundary';
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import { AIResumeInterviewContext } from './AIResumeInterviewContext';
@@ -13,8 +13,7 @@ export type AIResumeInterviewVariant = 'standard' | 'pc-studio';
 type AIResumeInterviewProviderProps = {
   children: ReactNode;
   provider: AIInterviewProviderClient;
-  onOpenProviderSettings: () => void;
-  settingsTriggerRef?: RefObject<HTMLButtonElement | null>;
+  onOpenProviderSettings: () => void | Promise<unknown>;
   /** `pc-studio` applies the PC Studio V3 shell styling to the interview dialog. */
   variant?: AIResumeInterviewVariant;
 };
@@ -31,6 +30,7 @@ export const AIResumeInterviewProvider = ({
   const [isPreparing, setIsPreparing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const openerRef = useRef<HTMLButtonElement | null>(null);
+  const suppressCloseFocusRestoreRef = useRef(false);
 
   const loadAndOpen = useCallback(async () => {
     if (!openerRef.current) return;
@@ -38,6 +38,7 @@ export const AIResumeInterviewProvider = ({
     setLoadFailed(false);
     try {
       await loadAIInterviewTranslations();
+      suppressCloseFocusRestoreRef.current = false;
       setRuntimeCreated(true);
       setOpen(true);
     } catch {
@@ -49,17 +50,33 @@ export const AIResumeInterviewProvider = ({
 
   const launch = useCallback(
     (opener: HTMLButtonElement) => {
+      suppressCloseFocusRestoreRef.current = false;
       openerRef.current = opener;
       void loadAndOpen();
     },
     [loadAndOpen],
   );
 
-  const pause = useCallback(() => setOpen(false), []);
+  const pause = useCallback(() => {
+    suppressCloseFocusRestoreRef.current = false;
+    setOpen(false);
+  }, []);
 
   const openSettings = useCallback(() => {
+    suppressCloseFocusRestoreRef.current = true;
     setOpen(false);
-    onOpenProviderSettings();
+    try {
+      const result = onOpenProviderSettings();
+      if (result && typeof result.catch === 'function') {
+        void result.catch(() => {
+          suppressCloseFocusRestoreRef.current = false;
+          openerRef.current?.focus();
+        });
+      }
+    } catch {
+      suppressCloseFocusRestoreRef.current = false;
+      openerRef.current?.focus();
+    }
   }, [onOpenProviderSettings]);
 
   const contextValue = useMemo(() => ({ open: launch }), [launch]);
@@ -112,6 +129,7 @@ export const AIResumeInterviewProvider = ({
               open={open}
               provider={provider}
               openerRef={openerRef}
+              suppressCloseFocusRestoreRef={suppressCloseFocusRestoreRef}
               onPause={pause}
               onOpenProviderSettings={openSettings}
               variant={variant}

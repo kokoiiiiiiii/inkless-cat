@@ -1,6 +1,7 @@
 import './AIEnhancementDialog.css';
 
 import { useI18n } from '@shared/i18n';
+import { acquireBodyScrollLock } from '@shared/lib';
 import { StudioIcon } from '@shared/ui/icons';
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -39,6 +40,7 @@ const AIEnhancementDialog = () => {
     session,
     isConfigured,
     connectionStatus,
+    providerConfiguration,
     openerRef,
     close,
     setMode,
@@ -57,7 +59,7 @@ const AIEnhancementDialog = () => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     const opener = openerRef.current;
-    const previousBodyOverflow = document.body.style.overflow;
+    const releaseScrollLock = acquireBodyScrollLock();
     let isComposing = false;
     const focusableSelector =
       'button:not([disabled]), select:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -67,7 +69,6 @@ const AIEnhancementDialog = () => {
           element.getAttribute('aria-hidden') !== 'true' && element.offsetParent !== null,
       );
     getFocusableElements()[0]?.focus();
-    document.body.style.overflow = 'hidden';
 
     const handleCompositionStart = () => {
       isComposing = true;
@@ -107,7 +108,7 @@ const AIEnhancementDialog = () => {
       document.removeEventListener('compositionstart', handleCompositionStart, true);
       document.removeEventListener('compositionend', handleCompositionEnd, true);
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousBodyOverflow;
+      releaseScrollLock();
       opener?.focus();
     };
   }, [close, isOpen, openerRef]);
@@ -144,7 +145,7 @@ const AIEnhancementDialog = () => {
   return createPortal(
     <div
       // eslint-disable-next-line tailwindcss/no-custom-classname -- Scoped PC Studio portal backdrop classes defined in AIEnhancementDialog.css.
-      className={`fixed inset-0 z-[70] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/50 px-2 py-2 sm:px-6 dark:bg-black/70 sm:py-5${isStudio ? ` ${'pc-enhance-backdrop'} ${'pc-studio-enhance-backdrop'}` : ''}`}
+      className={`fixed inset-0 z-[70] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/50 px-2 py-2 sm:px-6 sm:py-5 dark:bg-black/70 print:hidden${isStudio ? ` ${'pc-enhance-backdrop'} ${'pc-studio-enhance-backdrop'}` : ''}`}
       data-studio-variant={isStudio ? 'pc-studio' : undefined}
       data-testid={isStudio ? 'pc-enhance-backdrop' : undefined}
     >
@@ -292,9 +293,17 @@ const AIEnhancementDialog = () => {
               </div>
             )}
 
-            <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
-              {t('aiEnhancement.privacyNotice')}
-            </p>
+            <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+              <p>{t('aiEnhancement.privacyNotice')}</p>
+              {isConfigured && providerConfiguration && (
+                <p
+                  className="mt-1 font-mono text-[11px] break-all text-slate-500 dark:text-slate-400"
+                  data-testid="ai-enhancement-provider-disclosure"
+                >
+                  {providerConfiguration.model} · {providerConfiguration.baseUrl}
+                </p>
+              )}
+            </div>
 
             {isGenerating && (
               <p className="text-sm text-slate-700 dark:text-slate-200" role="status">

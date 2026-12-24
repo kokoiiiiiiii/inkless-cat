@@ -43,6 +43,20 @@ describe('validateEnhancementResult', () => {
       ),
     ).toEqual({ ok: true, value: ['Edited first', 'Edited second'] });
     expect(
+      validateEnhancementResult(
+        `\`\`\`json\n${JSON.stringify({ items: ['Fenced first', 'Fenced second'] })}\n\`\`\``,
+        target,
+        source,
+      ),
+    ).toEqual({ ok: true, value: ['Fenced first', 'Fenced second'] });
+    expect(
+      validateEnhancementResult(
+        `Here you go:\n\`\`\`json\n${JSON.stringify({ items: ['Fenced first', 'Fenced second'] })}\n\`\`\``,
+        target,
+        source,
+      ),
+    ).toMatchObject({ ok: false, error: 'code_fence' });
+    expect(
       validateEnhancementResult(JSON.stringify({ items: ['Only one'] }), target, source),
     ).toMatchObject({ ok: false, error: 'item_count_mismatch' });
     expect(

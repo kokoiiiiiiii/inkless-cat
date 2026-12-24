@@ -118,6 +118,52 @@ describe('migrateWorkspace', () => {
     }
   });
 
+  it('accepts max-length 128-char custom section IDs (135-char custom section keys) and bounds templateId/version', () => {
+    const base = createDefaultWorkspace();
+    const longId = 'c'.repeat(128);
+    const resume = createEmptyResume();
+    resume.customSections = [
+      {
+        id: longId,
+        title: 'Long ID Custom Module',
+        mode: 'list',
+        items: ['Entry 1'],
+        fields: [],
+        text: '',
+      },
+    ];
+    const sectionKey = `custom:${longId}` as ActiveSectionKey;
+    expect(sectionKey).toHaveLength(135);
+
+    const valid = migrateWorkspace({
+      ...base,
+      resume,
+      activeSections: [sectionKey],
+    });
+    expect(valid.ok).toBe(true);
+    if (valid.ok) {
+      expect(valid.value.activeSections).toEqual([sectionKey]);
+    }
+
+    expect(
+      isErr(
+        migrateWorkspace({
+          ...base,
+          templateId: 't'.repeat(129),
+        }),
+      ),
+    ).toBe(true);
+
+    expect(
+      isErr(
+        migrateWorkspace({
+          ...base,
+          version: 0,
+        }),
+      ),
+    ).toBe(true);
+  });
+
   it('accepts the schema-valid long-name header pressure fixture', () => {
     const base = createDefaultWorkspace();
     const resume = createEmptyResume();

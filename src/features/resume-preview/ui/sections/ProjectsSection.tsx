@@ -32,27 +32,33 @@ export const ProjectsSection = ({
       <ul className="space-y-4">
         {projects.map((project) => {
           const projectUrl = normalizeExternalUrl(project.link);
+          const highlights = Array.isArray(project.highlights)
+            ? project.highlights.filter((item) => item && item.trim())
+            : [];
 
           return (
             <li
               key={project.id}
               ref={setSectionRef('projects', project.id)}
               className={cn(
-                'rounded-2xl border border-transparent px-4 py-4 text-sm shadow-xs transition hover:-translate-y-0.5',
+                'min-w-0 rounded-2xl border border-transparent px-4 py-4 text-sm shadow-xs transition hover:-translate-y-0.5 print:shadow-none',
                 variant.card,
               )}
               style={themeStyles.card}
             >
-              <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+              <header className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-center print:justify-between">
+                <div className="min-w-0">
                   <h4
-                    className={cn('text-base font-semibold', variant.heading)}
+                    className={cn('text-base font-semibold break-words', variant.heading)}
                     style={themeStyles.heading}
                   >
                     {project.name || t('preview.placeholders.project')}
                   </h4>
                   {project.role && (
-                    <p className={cn('text-sm', variant.metaValue)} style={themeStyles.text}>
+                    <p
+                      className={cn('text-sm break-words', variant.metaValue)}
+                      style={themeStyles.text}
+                    >
                       {project.role}
                     </p>
                   )}
@@ -63,9 +69,8 @@ export const ProjectsSection = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(
-                      'text-xs font-semibold tracking-wide underline underline-offset-4 break-all text-right sm:text-left',
+                      'min-w-0 text-left text-xs font-semibold tracking-wide break-all underline underline-offset-4 sm:text-right print:block print:text-right',
                       variant.link,
-                      'print:block',
                     )}
                     style={themeStyles.link}
                   >
@@ -75,19 +80,26 @@ export const ProjectsSection = ({
               </header>
               {project.summary && (
                 <p
-                  className={cn('mt-2 whitespace-pre-wrap text-sm leading-6', variant.metaValue)}
+                  className={cn(
+                    'mt-2 text-sm leading-6 break-words whitespace-pre-wrap',
+                    variant.metaValue,
+                  )}
                   style={themeStyles.text}
                 >
                   {project.summary}
                 </p>
               )}
-              {Array.isArray(project.highlights) && project.highlights.length > 0 && (
+              {highlights.length > 0 && (
                 <ul
                   className={cn('mt-3 space-y-2 text-sm', variant.metaValue)}
                   style={themeStyles.text}
                 >
-                  {project.highlights.filter(Boolean).map((item, index) => (
-                    <li key={index} className="flex gap-2">
+                  {highlights.map((item, index) => (
+                    <li
+                      key={`${index}-${item}`}
+                      data-print-avoid-break="true"
+                      className="flex min-w-0 gap-2"
+                    >
                       <span
                         className={cn(
                           'mt-[0.4rem] h-1.5 w-1.5 shrink-0 rounded-full',
@@ -95,7 +107,7 @@ export const ProjectsSection = ({
                         )}
                         style={accentBulletStyle}
                       />
-                      <span className="flex-1 break-words">{item}</span>
+                      <span className="min-w-0 flex-1 break-words">{item}</span>
                     </li>
                   ))}
                 </ul>

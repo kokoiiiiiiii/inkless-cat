@@ -116,6 +116,7 @@ export const useSortableSections = () => {
           createAppError(
             'LIMIT_EXCEEDED',
             t('common.errors.limitExceeded', { limit: MAX_CUSTOM_SECTIONS }),
+            { details: { limit: MAX_CUSTOM_SECTIONS } },
           ),
         );
         return null;
@@ -125,6 +126,7 @@ export const useSortableSections = () => {
           createAppError(
             'LIMIT_EXCEEDED',
             t('common.errors.limitExceeded', { limit: MAX_RESUME_TEXT_LENGTH }),
+            { details: { limit: MAX_RESUME_TEXT_LENGTH } },
           ),
         );
         return null;

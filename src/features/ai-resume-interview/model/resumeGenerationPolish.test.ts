@@ -1,4 +1,5 @@
 import { createEmptyResume, type ResumeData, resumeSchema } from '@entities/resume';
+import { MAX_RESUME_TEXT_LENGTH } from '@shared/lib/limits';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -327,5 +328,116 @@ describe('optional resume wording suggestions', () => {
       ok: false,
       error: 'input_too_long',
     });
+  });
+
+  it('rejects currency, percentage, or Arabic unit mutations and enforces fixedPrefix + text total length', () => {
+    const resume = createEmptyResume();
+    resume.personal.summary = 'Reduced hosting cost by $500 and latency by 40%.';
+    resume.experience = [
+      {
+        id: 'exp-len',
+        company: 'BrightWorks',
+        role: 'Engineer',
+        startDate: '2024',
+        endDate: '2025',
+        location: 'Shanghai',
+        highlights: ['Personally owned: Built import pipeline'],
+      },
+    ];
+    const fields = buildResumePolishFields(resume);
+
+    expect(
+      parseResumePolishResponse(
+        serializeSuggestions(fields, (text) => text.replace('$500', '500')),
+        fields,
+      ),
+    ).toEqual({ ok: false, error: 'protected_content_changed' });
+
+    expect(
+      parseResumePolishResponse(
+        serializeSuggestions(fields, (text) => text.replace('40%', '40')),
+        fields,
+      ),
+    ).toEqual({ ok: false, error: 'protected_content_changed' });
+
+    const overflowWithPrefix = parseResumePolishResponse(
+      serializeSuggestions(fields, (text) =>
+        text === 'Built import pipeline'
+          ? `Built import pipeline ${'a'.repeat(MAX_RESUME_TEXT_LENGTH - 'Built import pipeline '.length - 5)}`
+          : text,
+      ),
+      fields,
+    );
+    expect(overflowWithPrefix).toEqual({ ok: false, error: 'invalid_text' });
+
+    const exactFitPrefixLength = fields[1]?.fixedPrefix.length ?? 0;
+    const exactFitText = `Built import pipeline ${'a'.repeat(
+      MAX_RESUME_TEXT_LENGTH - exactFitPrefixLength - 'Built import pipeline '.length,
+    )}`;
+    const exactFit = parseResumePolishResponse(
+      serializeSuggestions(fields, (text) =>
+        text === 'Built import pipeline' ? exactFitText : text,
+      ),
+      fields,
+    );
+    expect(exactFit.ok).toBe(true);
+    if (exactFit.ok) {
+      const suggestion = createResumePolishSuggestions(fields, exactFit)[1]!;
+      expect(suggestion.suggestedText.length).toBe(MAX_RESUME_TEXT_LENGTH);
+      expect(resumeSchema.safeParse(applyResumePolishSuggestion(resume, suggestion)).success).toBe(
+        true,
+      );
+    }
+
+    // Arabic numeral + unit bypass protection
+    const unitResume = createEmptyResume();
+    unitResume.personal.summary = '负责 30 个接口开发，预算 ¥50。';
+    const unitFields = buildResumePolishFields(unitResume);
+    expect(
+      parseResumePolishResponse(
+        serializeSuggestions(unitFields, (text) => text.replace('30 个', '30% 性能的')),
+        unitFields,
+      ),
+    ).toEqual({ ok: false, error: 'protected_content_changed' });
+    expect(
+      parseResumePolishResponse(
+        serializeSuggestions(unitFields, (text) => text.replace('30 个', '30 万')),
+        unitFields,
+      ),
+    ).toEqual({ ok: false, error: 'protected_content_changed' });
+    expect(
+      parseResumePolishResponse(
+        serializeSuggestions(unitFields, (text) => text.replace('¥50', '$50')),
+        unitFields,
+      ),
+    ).toEqual({ ok: false, error: 'protected_content_changed' });
+  });
+
+  it('uses word boundaries for English risk markers and unwraps markdown JSON fences', () => {
+    const resume = createEmptyResume();
+    resume.personal.summary = 'Wrote API handlers and build scripts in 2024.';
+    const fields = buildResumePolishFields(resume);
+
+    const fenced = `\`\`\`json\n${serializeSuggestions(fields, () => 'Handled API requests and compiled build scripts in 2024.')}\n\`\`\``;
+    const accepted = parseResumePolishResponse(fenced, fields);
+    expect(accepted.ok).toBe(true);
+
+    const enabledScaled = parseResumePolishResponse(
+      serializeSuggestions(fields, () => 'Enabled API caching and scaled build scripts in 2024.'),
+      fields,
+    );
+    expect(enabledScaled.ok).toBe(true);
+
+    const actualLeadership = parseResumePolishResponse(
+      serializeSuggestions(fields, () => 'Led API handlers and build scripts in 2024.'),
+      fields,
+    );
+    expect(actualLeadership).toEqual({ ok: false, error: 'protected_content_changed' });
+
+    const actualOwnership = parseResumePolishResponse(
+      serializeSuggestions(fields, () => 'Owned API handlers and build scripts in 2024.'),
+      fields,
+    );
+    expect(actualOwnership).toEqual({ ok: false, error: 'responsibility_scope_changed' });
   });
 });

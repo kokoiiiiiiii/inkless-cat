@@ -1,8 +1,14 @@
 import './AIResumeInterviewRuntime.css';
 
 import { useI18n } from '@shared/i18n';
+import { acquireBodyScrollLock } from '@shared/lib';
 import { StudioIcon } from '@shared/ui/icons';
-import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
+import type {
+  FormEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  MutableRefObject,
+  RefObject,
+} from 'react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -27,6 +33,7 @@ type AIResumeInterviewRuntimeProps = {
   open: boolean;
   provider: AIInterviewProviderClient;
   openerRef: RefObject<HTMLButtonElement | null>;
+  suppressCloseFocusRestoreRef?: MutableRefObject<boolean>;
   onPause: () => void;
   onOpenProviderSettings: () => void;
   /** `pc-studio` applies the PC Studio V3 shell surface; `standard` keeps legacy styles. */
@@ -56,6 +63,7 @@ const AIResumeInterviewRuntime = ({
   open,
   provider,
   openerRef,
+  suppressCloseFocusRestoreRef,
   onPause,
   onOpenProviderSettings,
   variant = 'standard',
@@ -67,6 +75,7 @@ const AIResumeInterviewRuntime = ({
   const { session, progress } = controller;
   const factsController = useResumeFacts(session, provider, locale);
   const cancelPendingEdit = controller.cancelEditAnswer;
+  const localSuppressCloseFocusRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const confirmationDialogRef = useRef<HTMLElement | null>(null);
   const interviewPaneRef = useRef<HTMLElement | null>(null);
@@ -111,22 +120,29 @@ const AIResumeInterviewRuntime = ({
   const launchProviderSettings = onOpenProviderSettings;
 
   const closeAndPause = useCallback(() => {
+    if (suppressCloseFocusRestoreRef) suppressCloseFocusRestoreRef.current = false;
+    localSuppressCloseFocusRef.current = false;
     pauseInterview();
     setActiveConfirmation(null);
     onPause();
-  }, [onPause, pauseInterview]);
+  }, [onPause, pauseInterview, suppressCloseFocusRestoreRef]);
   const openProviderSettings = useCallback(() => {
+    if (suppressCloseFocusRestoreRef) suppressCloseFocusRestoreRef.current = true;
+    localSuppressCloseFocusRef.current = true;
     pauseInterview();
+    setActiveConfirmation(null);
     launchProviderSettings();
-  }, [launchProviderSettings, pauseInterview]);
+  }, [launchProviderSettings, pauseInterview, suppressCloseFocusRestoreRef]);
 
   useEffect(() => {
     if (!open) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
     const opener = openerRef.current;
+    localSuppressCloseFocusRef.current = false;
+    if (suppressCloseFocusRestoreRef) suppressCloseFocusRestoreRef.current = false;
     let composing = false;
-    const previousBodyOverflow = document.body.style.overflow;
+    const releaseScrollLock = acquireBodyScrollLock();
     const focusableSelector =
       'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
     const getFocusable = (scope: HTMLElement) =>
@@ -141,7 +157,6 @@ const AIResumeInterviewRuntime = ({
       });
 
     closeButtonRef.current?.focus();
-    document.body.style.overflow = 'hidden';
 
     const handleCompositionStart = () => {
       composing = true;
@@ -191,10 +206,17 @@ const AIResumeInterviewRuntime = ({
       document.removeEventListener('compositionstart', handleCompositionStart, true);
       document.removeEventListener('compositionend', handleCompositionEnd, true);
       document.removeEventListener('keydown', handleKeyDown, true);
-      document.body.style.overflow = previousBodyOverflow;
-      opener?.focus();
+      const handingOffToSettings = Boolean(
+        suppressCloseFocusRestoreRef?.current || localSuppressCloseFocusRef.current,
+      );
+      if (suppressCloseFocusRestoreRef) suppressCloseFocusRestoreRef.current = false;
+      localSuppressCloseFocusRef.current = false;
+      releaseScrollLock();
+      if (!handingOffToSettings) {
+        opener?.focus();
+      }
     };
-  }, [cancelPendingEdit, closeAndPause, open, openerRef]);
+  }, [cancelPendingEdit, closeAndPause, open, openerRef, suppressCloseFocusRestoreRef]);
 
   useEffect(() => {
     if (activeConfirmation) {
@@ -251,7 +273,7 @@ const AIResumeInterviewRuntime = ({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canAnswer || controller.answerDraft.length > MAX_INTERVIEW_ANSWER_CODE_UNITS) return;
+    if (!canAnswer || answerDraftOverBudget || answerDraftLimitExceeded) return;
     controller.submitAnswer();
   };
 
@@ -288,7 +310,9 @@ const AIResumeInterviewRuntime = ({
       event.nativeEvent.keyCode !== 229
     ) {
       event.preventDefault();
-      if (canAnswer) controller.submitAnswer();
+      if (canAnswer && !answerDraftOverBudget && !answerDraftLimitExceeded) {
+        controller.submitAnswer();
+      }
     }
   };
 
@@ -800,7 +824,7 @@ const AIResumeInterviewRuntime = ({
     <div
       ref={dialogRef}
       // eslint-disable-next-line tailwindcss/no-custom-classname -- Scoped PC Studio portal backdrop classes defined in AIResumeInterviewRuntime.css.
-      className={`fixed inset-0 z-[75] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/55 px-2 py-2 sm:px-5 dark:bg-black/75 sm:py-4${isStudio ? ` ${'pc-interview-backdrop'} ${'pc-studio-interview-backdrop'}` : ''}`}
+      className={`fixed inset-0 z-[75] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/55 px-2 py-2 sm:px-5 sm:py-4 dark:bg-black/75 print:hidden${isStudio ? ` ${'pc-interview-backdrop'} ${'pc-studio-interview-backdrop'}` : ''}`}
       data-studio-variant={isStudio ? 'pc-studio' : undefined}
       data-testid={isStudio ? 'pc-interview-backdrop' : undefined}
       style={open ? undefined : { display: 'none' }}
@@ -851,7 +875,7 @@ const AIResumeInterviewRuntime = ({
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              className="hidden min-h-10 rounded-full px-3 text-xs font-medium text-slate-600 underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-hidden sm:inline-flex dark:text-slate-300"
+              className="inline-flex min-h-10 items-center rounded-full px-3 text-xs font-medium text-slate-600 underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-hidden dark:text-slate-300"
               data-pc-interview={studioPart('settings-btn')}
               onClick={openProviderSettings}
             >

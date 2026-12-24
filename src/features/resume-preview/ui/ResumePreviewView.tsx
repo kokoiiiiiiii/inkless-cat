@@ -47,6 +47,7 @@ const ResumePreviewViewComponent = ({ state, registerSectionRef }: ResumePreview
     accentStyle,
     accentBulletStyle,
     articleStyle,
+    isTintedSurface,
     setSectionRef,
     resolvedAccent,
     registerSectionRef: stateRegisterSectionRef,
@@ -179,6 +180,7 @@ const ResumePreviewViewComponent = ({ state, registerSectionRef }: ResumePreview
         variant.article,
       )}
       style={articleStyle}
+      data-print-surface={isTintedSurface ? 'tinted' : 'plain'}
     >
       <PersonalHeader
         personal={personal}

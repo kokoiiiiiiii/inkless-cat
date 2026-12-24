@@ -1245,4 +1245,180 @@ describe('useAIResumeEnhancement', () => {
 
     expect(signal?.aborted).toBe(true);
   });
+
+  it('clears stale providerErrorCode and providerStatusCode across later non-provider transitions', async () => {
+    const complete = vi
+      .fn<AIEnhancementProviderClient['complete']>()
+      .mockRejectedValueOnce(new ProviderError('authentication', 401))
+      .mockResolvedValueOnce({ content: '' })
+      .mockRejectedValueOnce(new ProviderError('authentication', 401))
+      .mockRejectedValueOnce(new ProviderError('authentication', 401))
+      .mockRejectedValueOnce(new Error('unexpected failure'))
+      .mockRejectedValueOnce(new ProviderError('authentication', 401));
+    const provider = createProvider(complete);
+    const { result, rerender } = renderHook(
+      ({ currentProvider }: { currentProvider: AIEnhancementProviderClient }) =>
+        useAIResumeEnhancement(currentProvider),
+      { initialProps: { currentProvider: provider }, wrapper: testProviders },
+    );
+    openSummary(result.current);
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'provider_error',
+      providerErrorCode: 'authentication',
+      providerStatusCode: 401,
+    });
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'empty_output',
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session?.providerStatusCode).toBe(401);
+    act(() => result.current.setMode('concise'));
+    expect(result.current.session).toMatchObject({
+      status: 'idle',
+      errorCode: undefined,
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session?.providerStatusCode).toBe(401);
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'provider_error',
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session?.providerStatusCode).toBe(401);
+    act(() => {
+      useResumeStore.getState().updateResume((draft) => {
+        draft.personal.summary = '';
+      });
+    });
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'empty_source',
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+
+    act(() => {
+      useResumeStore.getState().updateResume((draft) => {
+        draft.personal.summary = 'Builds backend APIs';
+      });
+    });
+    await act(async () => {
+      rerender({
+        currentProvider: createProvider(
+          vi.fn().mockRejectedValue(new ProviderError('quota_or_rate_limit', 429)),
+        ),
+      });
+      await Promise.resolve();
+    });
+    await act(async () => result.current.generate('en'));
+    expect(result.current.session?.providerStatusCode).toBe(429);
+
+    const slowComplete = vi.fn(
+      (_messages: ChatMessage[], options?: CompleteOptions) =>
+        new Promise<ChatCompletionResult>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => reject(new ProviderError('cancelled')));
+        }),
+    );
+    rerender({ currentProvider: createProvider(slowComplete) });
+    act(() => void result.current.generate('en'));
+    rerender({
+      currentProvider: createProvider(slowComplete, { ...testConfiguration, model: 'other' }),
+    });
+    expect(result.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'provider_changed',
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+  });
+
+  it('distinguishes workspace_changed from source_changed and detects live staleness on experience and project targets', async () => {
+    const summaryComplete = vi
+      .fn<AIEnhancementProviderClient['complete']>()
+      .mockResolvedValue({ content: 'Updated summary.' });
+    const { result: summaryResult } = renderHook(
+      () => useAIResumeEnhancement(createProvider(summaryComplete)),
+      { wrapper: testProviders },
+    );
+    openSummary(summaryResult.current);
+    await act(async () => summaryResult.current.generate('en'));
+    expect(summaryResult.current.session?.status).toBe('suggested');
+
+    act(() => useResumeStore.getState().resetState(initialResume()));
+    expect(summaryResult.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'workspace_changed',
+      providerErrorCode: undefined,
+      providerStatusCode: undefined,
+    });
+
+    const highlightsComplete = vi
+      .fn<AIEnhancementProviderClient['complete']>()
+      .mockResolvedValue({ content: JSON.stringify({ items: ['One', 'Two'] }) });
+    const { result: expResult } = renderHook(
+      () => useAIResumeEnhancement(createProvider(highlightsComplete)),
+      { wrapper: testProviders },
+    );
+    act(() =>
+      expResult.current.open(
+        { kind: 'experience-highlights', itemId: 'experience-a' },
+        document.createElement('button'),
+      ),
+    );
+    await act(async () => expResult.current.generate('en'));
+    expect(expResult.current.session?.status).toBe('suggested');
+
+    act(() => {
+      useResumeStore.getState().updateResume((draft) => {
+        draft.experience[0]!.highlights = ['Edited APIs', 'Uses Redis'];
+      });
+    });
+    expect(expResult.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'source_changed',
+    });
+
+    const projectComplete = vi
+      .fn<AIEnhancementProviderClient['complete']>()
+      .mockResolvedValue({ content: 'Refined scheduling tool' });
+    const { result: projectResult } = renderHook(
+      () => useAIResumeEnhancement(createProvider(projectComplete)),
+      { wrapper: testProviders },
+    );
+    act(() =>
+      projectResult.current.open(
+        { kind: 'project-summary', itemId: 'project-a' },
+        document.createElement('button'),
+      ),
+    );
+    await act(async () => projectResult.current.generate('en'));
+    expect(projectResult.current.session?.status).toBe('suggested');
+
+    act(() => {
+      useResumeStore.getState().updateResume((draft) => {
+        draft.projects = draft.projects.filter((item) => item.id !== 'project-a');
+      });
+    });
+    expect(projectResult.current.session).toMatchObject({
+      status: 'error',
+      errorCode: 'target_missing',
+    });
+  });
 });

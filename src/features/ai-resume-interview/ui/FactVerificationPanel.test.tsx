@@ -270,4 +270,49 @@ describe('FactVerificationPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '我已核对这些字段' }));
     expect(screen.getByText('字段含义已由你确认')).toBeTruthy();
   });
+
+  it('preserves trailing spaces/newlines in list editors and resets manualSourceId when its answer disappears', () => {
+    const DynamicHarness = () => {
+      const [currentSession, setCurrentSession] = useState(session);
+      const controller = useResumeFacts(currentSession, provider, 'zh-CN');
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => setCurrentSession((prev) => ({ ...prev, answers: [] }))}
+          >
+            clear answers
+          </button>
+          <FactVerificationPanel
+            session={currentSession}
+            provider={provider}
+            controller={controller}
+            onOpenProviderSettings={vi.fn()}
+          />
+        </>
+      );
+    };
+
+    render(<DynamicHarness />, { wrapper });
+    fireEvent.click(screen.getByRole('button', { name: '手动整理事实' }));
+    fireEvent.change(screen.getByLabelText('事实类型'), { target: { value: 'experience' } });
+
+    const sourceSelect = screen.getByLabelText<HTMLSelectElement>('来源回答');
+    fireEvent.change(sourceSelect, { target: { value: 'a-role' } });
+    expect(sourceSelect.value).toBe('a-role');
+
+    const responsibilities = screen.getByLabelText<HTMLTextAreaElement>('职责（未说明归属）');
+    fireEvent.change(responsibilities, { target: { value: 'Built API ' } });
+    expect(responsibilities.value).toBe('Built API ');
+    fireEvent.change(responsibilities, { target: { value: 'Built API\n' } });
+    expect(responsibilities.value).toBe('Built API\n');
+    fireEvent.change(responsibilities, { target: { value: 'Built API\nImproved caching' } });
+    expect(responsibilities.value).toBe('Built API\nImproved caching');
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear answers' }));
+    expect(sourceSelect.value).toBe('');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '添加待核实事实' }).disabled).toBe(
+      true,
+    );
+  });
 });

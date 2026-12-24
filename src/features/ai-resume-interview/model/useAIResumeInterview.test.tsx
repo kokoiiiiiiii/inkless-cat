@@ -1,4 +1,5 @@
 import { createEmptyResume, useResumeStore } from '@entities/resume';
+import { ProviderError } from '@shared/api/ai';
 import { I18nProvider, useI18n } from '@shared/i18n';
 import { RESUME_STORE_PERSIST_KEY } from '@shared/lib/storage';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
@@ -306,17 +307,21 @@ describe('useAIResumeInterview', () => {
     });
     expect(result.current.canUndoEdit).toBe(true);
 
+    const generationBefore = result.current.session?.providerGeneration ?? 0;
     activeProvider = createProvider(vi.fn(), {
       baseUrl: 'https://other.example/v1',
       model: 'new-model',
     });
     rerender();
-    await waitFor(() => expect(result.current.session?.error?.code).toBe('provider_changed'));
+    await waitFor(() =>
+      expect(result.current.session?.providerGeneration).toBe(generationBefore + 1),
+    );
     act(() => result.current.undoEditAnswer());
 
     expect(result.current.session?.questions).toHaveLength(1);
     expect(result.current.session?.answers).toHaveLength(0);
-    expect(result.current.session?.error?.code).toBe('provider_changed');
+    expect(result.current.session?.status).toBe('answering');
+    expect(result.current.session?.error).toBeUndefined();
     expect(result.current.canUndoEdit).toBe(false);
   });
 
@@ -734,5 +739,95 @@ describe('useAIResumeInterview', () => {
         .map((_, index) => localStorage.key(index))
         .join(' '),
     ).not.toContain('interview');
+  });
+
+  it('does not clobber completed, cancelled, review-phase, or template-mode sessions when provider changes', async () => {
+    let activeProvider = createProvider();
+    const { result, rerender } = renderHook(() => useAIResumeInterview(activeProvider), {
+      wrapper,
+    });
+
+    // Template mode: stays asking without error while updating providerGeneration
+    act(() => result.current.start('template'));
+    const templateGenBefore = result.current.session?.providerGeneration ?? 0;
+    activeProvider = createProvider(vi.fn(), {
+      baseUrl: 'https://template-next.example/v1',
+      model: 'template-new-model',
+    });
+    rerender();
+    await waitFor(() =>
+      expect(result.current.session?.providerGeneration).toBe(templateGenBefore + 1),
+    );
+    expect(result.current.session?.mode).toBe('template');
+    expect(result.current.session?.status).toBe('asking');
+    expect(result.current.session?.error).toBeUndefined();
+
+    // Review phase: keeps non-error status while updating providerGeneration & privacyAcknowledged
+    act(() => result.current.start('ai'));
+    act(() => {
+      result.current.setAnswerDraft('Backend engineer');
+      result.current.submitAnswer();
+    });
+    await approveAndFlush(result);
+    for (let step = 0; step < 6; step += 1) {
+      act(() => result.current.skipPhase());
+    }
+    expect(result.current.session?.currentPhase).toBe('review');
+    expect(result.current.session?.status).toBe('asking');
+    expect(result.current.session?.privacyAcknowledged).toBe(true);
+    const generationBefore = result.current.session?.providerGeneration ?? 0;
+
+    activeProvider = createProvider(vi.fn(), {
+      baseUrl: 'https://other.example/v1',
+      model: 'review-new-model',
+    });
+    rerender();
+    await waitFor(() =>
+      expect(result.current.session?.providerGeneration).toBe(generationBefore + 1),
+    );
+    expect(result.current.session?.status).toBe('asking');
+    expect(result.current.session?.error).toBeUndefined();
+    expect(result.current.session?.privacyAcknowledged).toBe(false);
+
+    // Completed session: left intact when provider changes
+    act(() => result.current.finishInterview());
+    expect(result.current.session?.status).toBe('completed');
+    const completedSnapshot = result.current.session;
+
+    activeProvider = createProvider(vi.fn(), null, false);
+    rerender();
+    expect(result.current.session).toBe(completedSnapshot);
+    expect(result.current.session?.status).toBe('completed');
+    expect(result.current.session?.error).toBeUndefined();
+
+    // Cancelled session: left intact when provider changes
+    act(() => result.current.start('template'));
+    act(() => result.current.cancelInterview());
+    expect(result.current.session?.status).toBe('cancelled');
+    const cancelledSnapshot = result.current.session;
+
+    activeProvider = createProvider(vi.fn(), {
+      baseUrl: 'https://third.example/v1',
+      model: 'third-model',
+    });
+    rerender();
+    expect(result.current.session).toBe(cancelledSnapshot);
+    expect(result.current.session?.status).toBe('cancelled');
+    expect(result.current.session?.error).toBeUndefined();
+  });
+
+  it('keeps an active interview retryable (status: asking) when a question request rejects with cancelled', async () => {
+    const streamComplete = vi
+      .fn<AIInterviewProviderClient['streamComplete']>()
+      .mockRejectedValueOnce(new ProviderError('cancelled'));
+    const { result } = renderHook(() => useAIResumeInterview(createProvider(streamComplete)), {
+      wrapper,
+    });
+    startWithDraft(result, 'ai', 'Backend engineer');
+    await approveAndFlush(result);
+
+    await waitFor(() => expect(result.current.session?.requestStatus).toBe('cancelled'));
+    expect(result.current.session?.status).toBe('asking');
+    expect(result.current.session?.answers[0]?.text).toBe('Backend engineer');
   });
 });

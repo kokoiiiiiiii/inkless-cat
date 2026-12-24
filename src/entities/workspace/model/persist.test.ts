@@ -1,4 +1,4 @@
-import { createEmptyResume, deriveSectionsFromResume } from '@entities/resume';
+import { createEmptyResume, deriveSectionsFromResume, useResumeStore } from '@entities/resume';
 import type { StoreLogger } from '@shared/lib/logger';
 import {
   getPersistedValueSizeBytes,
@@ -7,14 +7,32 @@ import {
   StorageIssueError,
   UI_STORE_PERSIST_KEY,
 } from '@shared/lib/storage';
-import { createBrowserStorage } from '@shared/lib/store';
+import {
+  clearRecoveryBackup,
+  createBrowserStorage,
+  getPersistenceHealth,
+  readRecoveryBackup,
+  subscribePersistenceHealth,
+  unblockPersistenceWrites,
+} from '@shared/lib/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  clearLegacyMigrationBlock,
   ensureLegacyStorageMigration,
+  exportRawPersistenceBackup,
+  isLegacyMigrationBlocked,
   resetLegacyStorageMigrationForTests,
+  resetWorkspacePersistence,
+  retryLegacyStorageMigration,
   sanitizePersistedResumeStoreState,
 } from './persist';
+import {
+  dismissExternalUpdate,
+  getExternalStorageUpdateState,
+  reloadFromStorage,
+  resetExternalStorageSyncForTests,
+} from './storageSync';
 
 const logger: StoreLogger = {
   scope: 'test',
@@ -28,6 +46,8 @@ describe('workspace persistence safeguards', () => {
   beforeEach(() => {
     localStorage.clear();
     resetLegacyStorageMigrationForTests();
+    resetExternalStorageSyncForTests();
+    unblockPersistenceWrites();
   });
 
   afterEach(() => {
@@ -35,6 +55,8 @@ describe('workspace persistence safeguards', () => {
     vi.unstubAllGlobals();
     localStorage.clear();
     resetLegacyStorageMigrationForTests();
+    resetExternalStorageSyncForTests();
+    unblockPersistenceWrites();
   });
 
   it('derives default modules when legacy persisted state has no module list', () => {
@@ -48,6 +70,8 @@ describe('workspace persistence safeguards', () => {
     localStorage.setItem('inkless-cat-data', '{broken');
 
     expect(ensureLegacyStorageMigration(issueHandler)).toBe(false);
+    expect(isLegacyMigrationBlocked()).toBe(true);
+    expect(getPersistenceHealth().status).toBe('blocked');
 
     expect(localStorage.getItem('inkless-cat-data')).toBe('{broken');
     expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).toBeNull();
@@ -77,6 +101,16 @@ describe('workspace persistence safeguards', () => {
     expect(localStorage.getItem('inkless-cat-data')).toBeNull();
   });
 
+  it('falls back to resume-studio-data when inkless-cat-data is an empty string', () => {
+    const legacyResume = createEmptyResume();
+    legacyResume.personal.fullName = 'Fallback Legacy User';
+    localStorage.setItem('inkless-cat-data', '');
+    localStorage.setItem('resume-studio-data', JSON.stringify(legacyResume));
+
+    expect(ensureLegacyStorageMigration()).toBe(true);
+    expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).toContain('Fallback Legacy User');
+  });
+
   it('retains old keys until both legacy store envelopes are written', () => {
     const resume = createEmptyResume();
     resume.personal.fullName = 'Migrated user';
@@ -90,7 +124,8 @@ describe('workspace persistence safeguards', () => {
     expect(localStorage.getItem('inkless-cat-theme')).toBeNull();
   });
 
-  it('keeps legacy inputs intact when the second store write interrupts migration', () => {
+  it('classifies QuotaExceededError during legacy migration as quota (not corrupt) and supports retry', () => {
+    const issueHandler = vi.fn();
     const resume = createEmptyResume();
     resume.personal.fullName = 'Recover after interruption';
     localStorage.setItem('inkless-cat-data', JSON.stringify(resume));
@@ -103,27 +138,35 @@ describe('workspace persistence safeguards', () => {
       return originalSetItem(key, value);
     });
 
-    expect(ensureLegacyStorageMigration()).toBe(false);
+    expect(ensureLegacyStorageMigration(issueHandler)).toBe(false);
+    expect(issueHandler).toHaveBeenCalledWith(expect.objectContaining({ kind: 'quota' }));
     expect(localStorage.getItem('inkless-cat-data')).not.toBeNull();
     expect(localStorage.getItem('inkless-cat-theme')).toBe('dark');
     expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).not.toBeNull();
     expect(localStorage.getItem(UI_STORE_PERSIST_KEY)).toBeNull();
 
     setItem.mockRestore();
-    resetLegacyStorageMigrationForTests();
-    expect(ensureLegacyStorageMigration()).toBe(true);
+    expect(retryLegacyStorageMigration(issueHandler)).toBe(true);
+    expect(isLegacyMigrationBlocked()).toBe(false);
     expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).toContain('Recover after interruption');
     expect(localStorage.getItem(UI_STORE_PERSIST_KEY)).not.toBeNull();
     expect(localStorage.getItem('inkless-cat-data')).toBeNull();
   });
 
-  it('reports quota errors without throwing or claiming that a value was saved', () => {
+  it('classifies QuotaExceededError as quota and generic errors as write without throwing', () => {
     const issueHandler = vi.fn();
     const storage = createBrowserStorage(logger, 'test', issueHandler);
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
       throw new DOMException('quota exceeded', 'QuotaExceededError');
     });
 
+    expect(() => storage.setItem('key', 'resume')).not.toThrow();
+    expect(issueHandler).toHaveBeenCalledWith(expect.objectContaining({ kind: 'quota' }));
+
+    issueHandler.mockClear();
+    vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+      throw new Error('disk i/o error');
+    });
     expect(() => storage.setItem('key', 'resume')).not.toThrow();
     expect(issueHandler).toHaveBeenCalledWith(expect.objectContaining({ kind: 'write' }));
   });
@@ -138,7 +181,7 @@ describe('workspace persistence safeguards', () => {
     expect(issueHandler).toHaveBeenCalledWith(expect.objectContaining({ kind: 'unavailable' }));
   });
 
-  it('keeps the original value when writing a recovery copy fails', () => {
+  it('keeps the original value when writing a recovery copy fails with quota error', () => {
     const issueHandler = vi.fn();
     const storage = createBrowserStorage(logger, 'test', issueHandler);
     localStorage.setItem('key', 'original data');
@@ -155,7 +198,7 @@ describe('workspace persistence safeguards', () => {
 
     expect(localStorage.getItem('key')).toBe('original data');
     expect(localStorage.getItem('key/recovery')).toBeNull();
-    expect(issueHandler).toHaveBeenCalledWith(expect.objectContaining({ kind: 'write' }));
+    expect(issueHandler).toHaveBeenCalledWith(expect.objectContaining({ kind: 'quota' }));
   });
 
   it('rejects values over the centralized storage cap without calling localStorage', () => {
@@ -169,5 +212,90 @@ describe('workspace persistence safeguards', () => {
     expect(getPersistedValueSizeBytes(oversized)).toBeGreaterThan(MAX_PERSISTED_ITEM_SIZE_BYTES);
     expect(setItem).not.toHaveBeenCalled();
     expect(issueHandler).toHaveBeenCalledWith(expect.objectContaining({ kind: 'too-large' }));
+  });
+
+  it('exposes persistence recovery APIs to inspect, export, clear recovery backups, and reset/unblock storage', async () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribePersistenceHealth(listener);
+
+    localStorage.setItem(RESUME_STORE_PERSIST_KEY, '{corrupt');
+    localStorage.setItem(`${RESUME_STORE_PERSIST_KEY}/recovery`, '{"backup":true}');
+    await useResumeStore.persist?.rehydrate();
+
+    expect(getPersistenceHealth().writesBlocked).toBe(true);
+    expect(getPersistenceHealth().hasRecoveryBackup).toBe(true);
+    expect(readRecoveryBackup(RESUME_STORE_PERSIST_KEY)).toBe('{"backup":true}');
+    expect(listener).toHaveBeenCalled();
+
+    const backup = exportRawPersistenceBackup();
+    expect(backup.resumeRaw).toBe('{corrupt');
+    expect(backup.resumeRecovery).toBe('{"backup":true}');
+
+    expect(clearRecoveryBackup(RESUME_STORE_PERSIST_KEY)).toBe(true);
+    expect(readRecoveryBackup(RESUME_STORE_PERSIST_KEY)).toBeNull();
+
+    expect(resetWorkspacePersistence()).toBe(true);
+    clearLegacyMigrationBlock();
+    expect(getPersistenceHealth().writesBlocked).toBe(false);
+    expect(getPersistenceHealth().status).toBe('ok');
+
+    // Subsequent edits persist again after recovery!
+    useResumeStore.getState().updateResume((draft) => {
+      draft.personal.fullName = 'Recovered Candidate';
+    });
+    expect(localStorage.getItem(RESUME_STORE_PERSIST_KEY)).toContain('Recovered Candidate');
+
+    unsubscribe();
+  });
+
+  it('detects cross-tab storage updates without clobbering active edits and supports reload or dismiss', async () => {
+    useResumeStore.getState().updateResume((draft) => {
+      draft.personal.fullName = 'Tab A Draft';
+    });
+
+    const tabBResume = createEmptyResume();
+    tabBResume.personal.fullName = 'Tab B Saved Version';
+    const nextRaw = JSON.stringify({
+      state: { resume: tabBResume, activeSections: ['experience'] },
+      version: 1,
+    });
+    localStorage.setItem(RESUME_STORE_PERSIST_KEY, nextRaw);
+
+    globalThis.dispatchEvent(
+      new StorageEvent('storage', {
+        key: RESUME_STORE_PERSIST_KEY,
+        newValue: nextRaw,
+      }),
+    );
+
+    expect(getExternalStorageUpdateState().hasExternalStorageUpdate).toBe(true);
+    expect(getExternalStorageUpdateState().updatedKeys).toContain(RESUME_STORE_PERSIST_KEY);
+    // Active edits in Tab A are NOT silently clobbered!
+    expect(useResumeStore.getState().resume.personal.fullName).toBe('Tab A Draft');
+
+    // Dismissing keeps Tab A edits and clears the banner flag
+    dismissExternalUpdate();
+    expect(getExternalStorageUpdateState().hasExternalStorageUpdate).toBe(false);
+    expect(useResumeStore.getState().resume.personal.fullName).toBe('Tab A Draft');
+
+    // Reloading explicitly applies Tab B's persisted state
+    globalThis.dispatchEvent(
+      new StorageEvent('storage', {
+        key: RESUME_STORE_PERSIST_KEY,
+        newValue: nextRaw,
+      }),
+    );
+    expect(await reloadFromStorage()).toBe(true);
+    expect(useResumeStore.getState().resume.personal.fullName).toBe('Tab B Saved Version');
+    expect(getExternalStorageUpdateState().hasExternalStorageUpdate).toBe(false);
+  });
+
+  it('does not falsely mark unavailable localStorage as corrupt/write-blocked during legacy migration', () => {
+    const onIssue = vi.fn();
+    vi.stubGlobal('localStorage', null);
+
+    expect(ensureLegacyStorageMigration(onIssue)).toBe(false);
+    expect(onIssue).toHaveBeenCalledWith(expect.objectContaining({ kind: 'unavailable' }));
+    expect(getPersistenceHealth().writesBlocked).toBe(false);
   });
 });

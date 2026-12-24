@@ -8,6 +8,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.worktrees/
 dist
 dist-ssr
 *.local
@@ -17,7 +18,10 @@ test-results
 /evidence/historical-reference/
 /artifacts/backup/
 /artifacts/INKLESS_CAT_V3_CONTROLLED_RECONSTRUCTION_REVIEW.zip
-/artifacts/pc-d4-d2/d2-s1/
+/artifacts/pc-d1-r1/
+/artifacts/pc-d3-slice2-dock-r1/
+/artifacts/pc-d4-d1/
+/artifacts/pc-d4-d2/
 
 # Editor directories and files
 .vscode/*

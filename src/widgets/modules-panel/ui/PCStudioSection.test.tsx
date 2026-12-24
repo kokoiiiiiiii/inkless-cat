@@ -402,7 +402,7 @@ describe('PCStudioSection (pc-studio presentation)', () => {
     expect(screen.getByText('23 字符')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '删除模块' }));
-    expect(confirmSpy).toHaveBeenCalled();
+    expect(confirmSpy).not.toHaveBeenCalled();
     expect(onRemoveCustomSection).toHaveBeenCalledWith('cust-1');
   });
 
@@ -434,7 +434,7 @@ describe('PCStudioSection (pc-studio presentation)', () => {
     expect(container.querySelector('[data-studio-presentation="pc-studio"]')).toBeNull();
     expect(container.querySelector('[data-studio-field-id]')).toBeNull();
     expect(screen.queryByText('#01')).toBeNull();
-    expect(screen.getByRole('textbox', { name: 'highlights' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: '亮点与成果' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '为工作经历 · 重点成果打开 AI 润色' })).toBeTruthy();
 
     const companyInput = screen.getByLabelText('公司');

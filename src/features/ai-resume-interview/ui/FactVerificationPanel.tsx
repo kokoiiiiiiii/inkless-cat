@@ -1,5 +1,6 @@
 import type { TranslationKey } from '@shared/i18n';
 import { useI18n } from '@shared/i18n';
+import { ListTextarea } from '@shared/ui/ListTextarea';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { localizeInterviewQuestion } from '../lib/interviewRules';
@@ -137,6 +138,8 @@ const blankFactValue = (kind: FactKind): unknown => {
   }
 };
 
+const emptyList: string[] = [];
+
 const getFieldText = (value: unknown, key: string): string => {
   if (key === 'value') return typeof value === 'string' ? value : '';
   if (!value || typeof value !== 'object') return '';
@@ -145,18 +148,24 @@ const getFieldText = (value: unknown, key: string): string => {
   return typeof fieldValue === 'string' ? fieldValue : '';
 };
 
-const setFieldText = (value: unknown, key: string, text: string, list = false): unknown => {
+const getFieldList = (value: unknown, key: string): string[] => {
+  if (!value || typeof value !== 'object') return emptyList;
+  const fieldValue = (value as Record<string, unknown>)[key];
+  return Array.isArray(fieldValue)
+    ? fieldValue.filter((item): item is string => typeof item === 'string')
+    : emptyList;
+};
+
+const setFieldText = (value: unknown, key: string, text: string): unknown => {
   if (key === 'value') return text;
   const next = value && typeof value === 'object' ? { ...(value as Record<string, unknown>) } : {};
-  if (list) {
-    const lines = text
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
-    next[key] = lines.length > 0 ? lines : undefined;
-  } else {
-    next[key] = text.trim() ? text : undefined;
-  }
+  next[key] = text.trim() ? text : undefined;
+  return next;
+};
+
+const setFieldList = (value: unknown, key: string, items: string[]): unknown => {
+  const next = value && typeof value === 'object' ? { ...(value as Record<string, unknown>) } : {};
+  next[key] = items.length > 0 ? items : undefined;
   return next;
 };
 
@@ -209,18 +218,26 @@ const FactValueEditor = ({ kind, value, onChange, idPrefix }: FactEditorProps) =
         const fieldText = getFieldText(value, field.key);
         return (
           <label
-            key={field.key}
+            key={`${kind}-${field.key}`}
             htmlFor={fieldId}
             className={`min-w-0 text-xs font-medium text-slate-700 dark:text-slate-200 ${field.multiline ? 'sm:col-span-2' : ''}`}
           >
             {t(field.label)}
-            {field.multiline ? (
+            {field.multiline && field.list ? (
+              <ListTextarea
+                id={fieldId}
+                resetKey={`${idPrefix}-${kind}-${field.key}`}
+                className="mt-1 min-h-20 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-5 text-slate-900 outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                items={getFieldList(value, field.key)}
+                onValueChange={(items) => onChange(setFieldList(value, field.key, items))}
+              />
+            ) : field.multiline ? (
               <textarea
                 id={fieldId}
                 className="mt-1 min-h-20 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-5 text-slate-900 outline-hidden focus-visible:ring-2 focus-visible:ring-brand-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 value={fieldText}
                 onChange={(event) =>
-                  onChange(setFieldText(value, field.key, event.currentTarget.value, field.list))
+                  onChange(setFieldText(value, field.key, event.currentTarget.value))
                 }
               />
             ) : (
@@ -468,6 +485,7 @@ const FactVerificationPanel = ({
   const [manualValue, setManualValue] = useState<unknown>(() => blankFactValue('targetRole'));
   const [manualSourceId, setManualSourceId] = useState('');
   const [manualError, setManualError] = useState(false);
+  const [manualFormSeq, setManualFormSeq] = useState(0);
   const [formSessionId, setFormSessionId] = useState(sessionId);
   const isFormSessionCurrent = formSessionId === sessionId;
   const previousSessionIdRef = useRef(sessionId);
@@ -482,7 +500,18 @@ const FactVerificationPanel = ({
     setManualValue(blankFactValue('targetRole'));
     setManualSourceId('');
     setManualError(false);
+    setManualFormSeq((seq) => seq + 1);
   }, [sessionId]);
+
+  const validSourceAnswerIds = useMemo(
+    () =>
+      new Set(
+        (session?.answers ?? [])
+          .filter((answer) => !answer.skipped && answer.text.trim())
+          .map((answer) => getAnswerId(answer)),
+      ),
+    [session?.answers],
+  );
 
   const extractionInput = useMemo(() => {
     if (!session) return null;
@@ -492,6 +521,16 @@ const FactVerificationPanel = ({
       return null;
     }
   }, [session]);
+
+  useEffect(() => {
+    if (manualSourceId && !validSourceAnswerIds.has(manualSourceId)) {
+      setManualSourceId('');
+    }
+  }, [manualSourceId, validSourceAnswerIds]);
+
+  useEffect(() => {
+    if (!extractionInput) setShowConsent(false);
+  }, [extractionInput]);
 
   const canManualAdd = Boolean(session && isFormSessionCurrent && manualSourceId);
   const addManualFact = () => {
@@ -519,6 +558,7 @@ const FactVerificationPanel = ({
     setManualError(false);
     setManualKind('targetRole');
     setManualValue(blankFactValue('targetRole'));
+    setManualFormSeq((seq) => seq + 1);
   };
 
   const errorMessageKey: TranslationKey | null = controller.errorCode
@@ -769,7 +809,7 @@ const FactVerificationPanel = ({
                 setManualValue(value);
                 setManualError(false);
               }}
-              idPrefix="manual-fact"
+              idPrefix={`manual-fact-${manualFormSeq}`}
             />
             {manualError && (
               <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">

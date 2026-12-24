@@ -11,6 +11,7 @@ import type { TemplateUpdatePayload } from './types';
 type TemplateCardProps = {
   template: ResumeTemplate;
   activeId: string;
+  isTabStop?: boolean;
   radioGroupName: string;
   radioId: string;
   onStyleChange: (template: ResumeTemplate) => void;
@@ -23,6 +24,7 @@ type TemplateCardProps = {
 const TemplateCard = ({
   template,
   activeId,
+  isTabStop,
   radioGroupName,
   radioId,
   onStyleChange,
@@ -33,6 +35,7 @@ const TemplateCard = ({
 }: TemplateCardProps) => {
   const { t } = useI18n();
   const isActive = template.id === activeId;
+  const radioTabIndex = (isTabStop ?? isActive) ? 0 : -1;
   const isCustomStyle = template.previewStyle === 'custom';
   const nameId = `${radioId}-name`;
   const descriptionId = `${radioId}-description`;
@@ -59,7 +62,7 @@ const TemplateCard = ({
           name={radioGroupName}
           value={template.id}
           checked={isActive}
-          tabIndex={isActive ? 0 : -1}
+          tabIndex={radioTabIndex}
           aria-labelledby={nameId}
           aria-describedby={isActive ? `${descriptionId} ${statusId}` : descriptionId}
           onChange={() => onStyleChange(template)}

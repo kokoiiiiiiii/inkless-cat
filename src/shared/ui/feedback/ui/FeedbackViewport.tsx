@@ -20,7 +20,7 @@ export const FeedbackViewport = () => {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-20 z-[60] flex flex-col items-center gap-3 px-4 sm:items-end sm:px-6 print:hidden">
+    <div className="pointer-events-none fixed inset-x-0 top-20 z-[90] flex flex-col items-center gap-3 px-4 sm:items-end sm:px-6 print:hidden">
       {items.map((item) => (
         <div
           key={item.id}
@@ -34,7 +34,7 @@ export const FeedbackViewport = () => {
               {item.action && (
                 <button
                   type="button"
-                  className="border-current/20 mt-3 rounded-full border px-3 py-1 text-xs font-semibold underline underline-offset-2"
+                  className="mt-3 rounded-full border border-current px-3 py-1 text-xs font-semibold underline underline-offset-2 transition hover:bg-black/5 dark:hover:bg-white/10"
                   onClick={() => {
                     item.action?.onClick();
                     dismissFeedback(item.id);
@@ -46,7 +46,7 @@ export const FeedbackViewport = () => {
             </div>
             <button
               type="button"
-              className="text-current/70 rounded-full p-1 transition hover:bg-black/5 hover:text-current dark:hover:bg-white/10"
+              className="rounded-full p-1 text-current opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
               onClick={() => dismissFeedback(item.id)}
               aria-label={t('common.dismiss')}
             >

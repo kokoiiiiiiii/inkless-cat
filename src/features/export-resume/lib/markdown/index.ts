@@ -60,7 +60,8 @@ export const resumeToMarkdown = (resume: ResumeData, options: MarkdownOptions = 
     if (!isCustomSectionKey(key)) return [];
 
     const sectionId = extractCustomSectionId(key);
-    if (!sectionId || !resume.customSections.some((section) => section.id === sectionId)) return [];
+    if (!sectionId || !(resume.customSections ?? []).some((section) => section.id === sectionId))
+      return [];
     return [renderCustomSections(resume, (candidate) => candidate === key, ctx)];
   });
 

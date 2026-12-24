@@ -16,12 +16,13 @@ export const exportWorkspaceFromUI = async (page: Page): Promise<WorkspaceData> 
 };
 
 export const uploadJsonThroughUI = async (page: Page, filename: string, content: string) => {
-  page.once('dialog', async (dialog) => dialog.accept());
+  const dialogHandled = page.waitForEvent('dialog').then((dialog) => dialog.accept());
   await page.locator('input[type="file"][accept="application/json,.json"]').setInputFiles({
     name: filename,
     mimeType: 'application/json',
     buffer: Buffer.from(content, 'utf8'),
   });
+  await dialogHandled;
 };
 
 export const expectResumeSaved = async (page: Page, name: string) => {

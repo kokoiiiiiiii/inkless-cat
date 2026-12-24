@@ -550,7 +550,7 @@ export const useAIResumeInterview = (
           current?.id === base.id && current.generation === base.generation
             ? {
                 ...current,
-                status: changed ? 'error' : cancelled ? 'cancelled' : 'error',
+                status: changed ? 'error' : cancelled ? 'asking' : 'error',
                 requestStatus: cancelled || changed ? 'cancelled' : 'failed',
                 requestId: null,
                 mode: changed ? (provider.isConfigured ? 'undecided' : 'template') : current.mode,
@@ -1128,6 +1128,25 @@ export const useAIResumeInterview = (
     clearPreview();
     const current = sessionRef.current;
     if (!current) return;
+    if (current.status === 'completed' || current.status === 'cancelled') return;
+    if (
+      current.currentPhase === 'review' ||
+      (current.mode === 'template' && !active && !current.privacyConsentPending)
+    ) {
+      updateSession({
+        ...current,
+        mode: provider.isConfigured
+          ? current.mode === 'template'
+            ? 'template'
+            : 'undecided'
+          : 'template',
+        privacyAcknowledged: false,
+        privacyConsentPending: false,
+        providerGeneration: providerGenerationRef.current,
+        updatedAt: Date.now(),
+      });
+      return;
+    }
     updateSession({
       ...current,
       mode: provider.isConfigured ? 'undecided' : 'template',

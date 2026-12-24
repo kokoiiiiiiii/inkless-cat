@@ -610,4 +610,148 @@ describe('OpenAI-compatible provider client', () => {
     controller.abort();
     await cancelAssertion;
   });
+
+  it('trims baseUrl and model whitespace before sending complete and streamComplete requests', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response(200, validPayload))
+      .mockResolvedValueOnce(streamResponse(streamBody('OK')));
+    const client = createOpenAICompatibleClient({ fetchImpl });
+    const paddedConfig = { baseUrl: `  ${config.baseUrl}  `, model: `  ${config.model}  ` };
+
+    await client.complete(paddedConfig, credentials, [{ role: 'user', content: 'Hello' }]);
+    await client.streamComplete(paddedConfig, credentials, [{ role: 'user', content: 'Hello' }], {
+      onDelta: vi.fn(),
+    });
+
+    const [completeUrl, completeInit] = fetchImpl.mock.calls[0] ?? [];
+    const [streamUrl, streamInit] = fetchImpl.mock.calls[1] ?? [];
+    expect(completeUrl).toBe('https://provider.example/v1/chat/completions');
+    expect(streamUrl).toBe('https://provider.example/v1/chat/completions');
+    if (typeof completeInit?.body !== 'string' || typeof streamInit?.body !== 'string') {
+      throw new TypeError('Expected JSON string request bodies.');
+    }
+    expect(JSON.parse(completeInit.body)).toMatchObject({ model: config.model });
+    expect(JSON.parse(streamInit.body)).toMatchObject({ model: config.model });
+  });
+
+  it('allows omitting API key for loopback endpoints and omits Authorization header', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(response(200, validPayload));
+    const client = createOpenAICompatibleClient({ fetchImpl });
+
+    for (const baseUrl of [
+      'http://localhost:11434/v1',
+      'http://127.0.0.1:8080/v1',
+      'http://[::1]:11434/v1',
+    ]) {
+      expect(() =>
+        validateProviderConfiguration({ baseUrl, model: 'llama3' }, { apiKey: '' }),
+      ).not.toThrow();
+    }
+
+    await client.complete(
+      { baseUrl: 'http://localhost:11434/v1', model: 'llama3' },
+      { apiKey: '' },
+      [{ role: 'user', content: 'Hello' }],
+    );
+    const [, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('Authorization')).toBeNull();
+  });
+
+  it.each([
+    ['non-ASCII CJK characters', 'sk-测试123'],
+    ['smart quotes', 'sk-“abc”'],
+    ['internal space', 'sk-abc def'],
+    ['non-breaking space', '\u00A0sk-abc'],
+  ])('rejects API keys with %s before calling fetch', async (_label, apiKey) => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(response(200, validPayload));
+    const client = createOpenAICompatibleClient({ fetchImpl });
+
+    expect(() => validateProviderConfiguration(config, { apiKey })).toThrow('invalid_api_key');
+    await rejectWithCode(client.complete(config, { apiKey }, []), 'invalid_api_key');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['length', 'stream_truncated'],
+    ['content_filter', 'stream_filtered'],
+    ['tool_calls', 'stream_not_text'],
+  ])('checks finish_reason %s in non-streaming complete()', async (finishReason, code) => {
+    const client = createOpenAICompatibleClient({
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(
+        response(200, {
+          choices: [{ message: { content: 'partial' }, finish_reason: finishReason }],
+        }),
+      ),
+    });
+    await rejectWithCode(client.complete(config, credentials, []), code);
+  });
+
+  it('rejects oversized non-streaming responses via Content-Length and bounded stream reading', async () => {
+    const declaredTooLarge = new Response(JSON.stringify(validPayload), {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'content-length': '1024' },
+    });
+    const client1 = createOpenAICompatibleClient({
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(declaredTooLarge),
+    });
+    await rejectWithCode(
+      client1.complete(config, credentials, [], { maxResponseBytes: 64 }),
+      'stream_too_large',
+    );
+
+    const oversizedPayload = JSON.stringify({
+      choices: [{ message: { content: 'x'.repeat(256) } }],
+    });
+    const chunkedTooLarge = new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(oversizedPayload));
+          controller.close();
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+    const client2 = createOpenAICompatibleClient({
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(chunkedTooLarge),
+    });
+    await rejectWithCode(
+      client2.complete(config, credentials, [], { maxResponseBytes: 64 }),
+      'stream_too_large',
+    );
+  });
+
+  it('supports reasoning-friendly first-byte timeout separate from post-header idle timeout and config.timeoutMs', async () => {
+    vi.useFakeTimers();
+    const fetchImpl = vi.fn<typeof fetch>(
+      (_input, init) =>
+        new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            resolve(streamResponse(streamBody('Reasoned output')));
+          }, 40_000);
+          init?.signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
+    const client = createOpenAICompatibleClient({ fetchImpl });
+    const pending = client.streamComplete(config, credentials, [], { onDelta: vi.fn() });
+    await vi.advanceTimersByTimeAsync(40_000);
+    await expect(pending).resolves.toEqual({ content: 'Reasoned output' });
+
+    const slowCompleteFetch = vi.fn<typeof fetch>(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    );
+    const configTimeoutClient = createOpenAICompatibleClient({ fetchImpl: slowCompleteFetch });
+    const timedOut = configTimeoutClient.complete({ ...config, timeoutMs: 80 }, credentials, []);
+    const assertion = rejectWithCode(timedOut, 'timeout');
+    await vi.advanceTimersByTimeAsync(81);
+    await assertion;
+  });
 });

@@ -7,7 +7,7 @@ import { TEMPLATE_THEME_FIELDS } from './themeFields';
 import type { TemplateUpdatePayload } from './types';
 
 type TemplateCreationFormProps = {
-  onSaveTemplate: (payload: TemplateUpdatePayload) => void;
+  onSaveTemplate: (payload: TemplateUpdatePayload) => boolean | void;
 };
 
 type TemplateCreationFormState = {
@@ -229,8 +229,10 @@ const TemplateCreationForm = ({ onSaveTemplate }: TemplateCreationFormProps) => 
           }
         : undefined,
     };
-    onSaveTemplate(payload);
-    reset();
+    const saved = onSaveTemplate(payload);
+    if (saved !== false) {
+      reset();
+    }
   };
 
   return (

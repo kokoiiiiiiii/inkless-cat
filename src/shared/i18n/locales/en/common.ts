@@ -2,9 +2,33 @@ export const common = {
   ok: 'OK',
   cancel: 'Cancel',
   dismiss: 'Dismiss notification',
+  retry: 'Retry',
   loadingFeature: 'Loading this feature…',
+  loadingWorkspace: 'Loading resume workspace…',
+  loadingClassicEditor: 'Loading classic editor…',
   featureFailedLoad: 'This feature could not be loaded. Reload the page to try again.',
+  workspaceFailedLoad: 'The editor could not be loaded. Reload the page to try again.',
   reloadPage: 'Reload page',
+  storageRecovery: {
+    title: 'Local data recovery needed',
+    description:
+      'Saved browser data failed validation or uses a newer version. Auto-save is paused to protect your original data.',
+    exportRaw: 'Export raw backup',
+    exportRawSuccess: 'Raw local storage backup exported.',
+    importRecover: 'Import backup to recover',
+    resetStorage: 'Reset storage & resume saving',
+    resetConfirm:
+      'Reset local storage and resume saving? Export a raw backup first if you want to keep the previous data.',
+    resetSuccess: 'Local storage reset. Auto-save has resumed.',
+    resetFailed: 'Failed to reset local storage.',
+  },
+  multiTabSync: {
+    message: 'Another tab saved newer resume changes.',
+    reload: 'Reload latest',
+    reloaded: 'Reloaded the latest saved data.',
+    reloadFailed: 'Could not reload data from storage.',
+    dismiss: 'Dismiss',
+  },
   aiEnhance: 'AI polish',
   aiEnhanceWithField: 'Polish {field} with AI',
   aiFields: {

@@ -1,7 +1,7 @@
 import { createEmptyResume, createSampleResume } from '@entities/resume';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { resumeToJson } from './json';
+import { downloadBlob, resumeToJson } from './json';
 import { resumeToMarkdown } from './markdown';
 
 describe('resume export', () => {
@@ -130,6 +130,67 @@ describe('resume export', () => {
     expect(markdown).not.toContain('## Education');
   });
 
+  it('escapes HTML tags, ordered lists, multiline items, omits empty sections, and strips unsafe social URLs', () => {
+    const resume = createEmptyResume();
+    resume.personal.fullName = 'Jane\n<script>alert(1)</script>';
+    resume.personal.title = 'C++ <T>\nLead';
+    resume.personal.summary = '   \n  ';
+    resume.socials = [
+      { id: 's1', label: 'Unsafe', url: 'javascript:alert(1)' },
+      { id: 's2', label: 'GitHub', url: 'https://github.com/jane' },
+    ];
+    resume.experience = [
+      {
+        id: 'e1',
+        company: 'Acme',
+        role: 'Lead',
+        location: '',
+        startDate: '2024',
+        endDate: 'Present',
+        highlights: ['1. First step\nSecond line <img onerror=alert(1)>'],
+      },
+    ];
+    resume.education = [
+      {
+        id: 'ed1',
+        school: 'MIT',
+        degree: 'CS',
+        startDate: '2020',
+        endDate: '2024',
+        details: 'Line 1\nLine 2',
+      },
+    ];
+    resume.customSections = [
+      {
+        id: 'empty-custom',
+        title: 'Empty Custom',
+        mode: 'list',
+        items: ['   '],
+        fields: [],
+        text: '',
+      },
+    ];
+
+    const markdown = resumeToMarkdown(resume, {
+      activeSections: ['socials', 'experience', 'education', 'custom:empty-custom'],
+    });
+
+    expect(markdown).toContain('# Jane &lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(markdown).toContain('**C++ &lt;T&gt; Lead**');
+    expect(markdown).not.toContain('<script>');
+    expect(markdown).not.toContain('<img');
+    expect(markdown).not.toContain('javascript:alert');
+    expect(markdown).toContain('- Unsafe\n');
+    expect(markdown).toContain('- GitHub：https://github.com/jane');
+    expect(markdown).toContain(
+      String.raw`- 1\. First step` + '\n  Second line &lt;img onerror=alert(1)&gt;',
+    );
+    expect(markdown).toContain('- **MIT** ｜ CS');
+    expect(markdown).toContain('  - Line 1\n    Line 2');
+    expect(markdown).not.toContain('## Summary');
+    expect(markdown).not.toContain('## Empty Custom');
+  });
+
   it('uses the requested UI locale for Markdown headings', () => {
     const resume = createEmptyResume();
     resume.projects = [
@@ -148,5 +209,87 @@ describe('resume export', () => {
     });
 
     expect(markdown).toContain('## 项目经历');
+  });
+});
+
+describe('downloadBlob', () => {
+  const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+  const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    if (originalCreateObjectURL) {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+    } else {
+      delete (URL as { createObjectURL?: unknown }).createObjectURL;
+    }
+    if (originalRevokeObjectURL) {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+    } else {
+      delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL;
+    }
+  });
+
+  it('appends anchor to body, removes it, and defers URL.revokeObjectURL by 1000ms', () => {
+    vi.useFakeTimers();
+    const createObjectURL = vi.fn(() => 'blob:resume-test');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: revokeObjectURL,
+    });
+
+    let wasConnectedDuringClick = false;
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      wasConnectedDuringClick = this.isConnected;
+    });
+
+    const result = downloadBlob('{"ok":true}', 'application/json', 'resume.json');
+
+    expect(result.ok).toBe(true);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(wasConnectedDuringClick).toBe(true);
+    expect(document.body.querySelector('a[download="resume.json"]')).toBeNull();
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(999);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:resume-test');
+  });
+
+  it('revokes URL immediately and removes anchor if link.click() throws', () => {
+    const createObjectURL = vi.fn(() => 'blob:resume-fail');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: revokeObjectURL,
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
+      throw new Error('click blocked');
+    });
+
+    const result = downloadBlob('{"ok":true}', 'application/json', 'fail.json');
+
+    expect(result.ok).toBe(false);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:resume-fail');
+    expect(document.body.querySelector('a[download="fail.json"]')).toBeNull();
   });
 });

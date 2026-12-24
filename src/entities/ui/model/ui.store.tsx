@@ -2,7 +2,11 @@ import type { ResumeTemplate } from '@entities/template';
 import {
   createDefaultWorkspace,
   ensureLegacyStorageMigration,
+  isLegacyMigrationBlocked,
+  type PersistedUIStoreState,
+  registerStorageRehydrator,
   reportPersistenceIssue,
+  resolveSafeTemplateId,
   sanitizePersistedUIStoreState,
   UI_STORE_PERSIST_VERSION,
 } from '@entities/workspace';
@@ -10,16 +14,25 @@ import { createStoreLogger } from '@shared/lib/logger';
 import { isBrowser, StorageIssueError, UI_STORE_PERSIST_KEY } from '@shared/lib/storage';
 import {
   createBrowserStorage,
+  createShallowSkipPersistStorage,
   resolveSetStateAction,
   StateSetter,
   withStoreErrorBoundary,
 } from '@shared/lib/store';
 import type { ReactNode } from 'react';
-import { createJSONStorage, devtools, persist } from 'zustand/middleware';
+import { devtools, persist } from 'zustand/middleware';
 import { shallow } from 'zustand/shallow';
 import { createWithEqualityFn } from 'zustand/traditional';
 
 import type { MobileView, ThemeMode } from './types';
+
+export type ReplaceUIStateInput = {
+  theme: ThemeMode;
+  templateId: string;
+  customTemplates: ResumeTemplate[];
+  resetPanels?: boolean;
+  mobileView?: MobileView;
+};
 
 type UIStoreState = {
   theme: ThemeMode;
@@ -28,6 +41,8 @@ type UIStoreState = {
   templatePanelOpen: boolean;
   modulePanelOpen: boolean;
   mobileView: MobileView;
+  /** Monotonic in-memory revision for persisted UI changes; excluded from persistence. */
+  uiRevision: number;
 };
 
 type UIStoreActions = {
@@ -38,18 +53,23 @@ type UIStoreActions = {
   setModulePanelOpen: StateSetter<boolean>;
   setMobileView: StateSetter<MobileView>;
   resetPanels: () => void;
+  replaceUIState: (next: ReplaceUIStateInput) => void;
 };
 
 type UIStore = UIStoreState & UIStoreActions;
 
 const logger = createStoreLogger('ui');
-const reportUIStorageIssue = (error: StorageIssueError) => reportPersistenceIssue(error);
-const legacyMigrationSucceeded = ensureLegacyStorageMigration(reportUIStorageIssue);
+const reportUIStorageIssue = (error: StorageIssueError) => reportPersistenceIssue(error, 'ui');
+ensureLegacyStorageMigration(reportUIStorageIssue);
 const uiStorage = createBrowserStorage(
   logger,
   'ui',
   reportUIStorageIssue,
-  () => legacyMigrationSucceeded,
+  () => !isLegacyMigrationBlocked(),
+  {
+    persistKey: UI_STORE_PERSIST_KEY,
+    maxVersion: UI_STORE_PERSIST_VERSION,
+  },
 );
 
 const syncDocumentTheme = (theme: ThemeMode) => {
@@ -70,21 +90,36 @@ const createInitialState = (): UIStoreState => {
     templatePanelOpen: false,
     modulePanelOpen: false,
     mobileView: 'editor',
+    uiRevision: 0,
   };
 };
+
+const initialUIState = createInitialState();
+const uiPersistStorage = createShallowSkipPersistStorage<PersistedUIStoreState>(
+  uiStorage,
+  {
+    theme: initialUIState.theme,
+    templateId: initialUIState.templateId,
+    customTemplates: initialUIState.customTemplates,
+  },
+  UI_STORE_PERSIST_VERSION,
+);
 
 export const useUIStore = createWithEqualityFn<UIStore>()(
   devtools(
     persist(
       (set) => ({
-        ...createInitialState(),
+        ...initialUIState,
         setTheme: (value) =>
           withStoreErrorBoundary(logger, 'setTheme', () =>
             set(
               (state) => {
                 const next = resolveSetStateAction(value, state.theme);
                 syncDocumentTheme(next);
-                return { theme: next };
+                return {
+                  theme: next,
+                  uiRevision: state.uiRevision + Number(next !== state.theme),
+                };
               },
               false,
               'ui/setTheme',
@@ -93,7 +128,13 @@ export const useUIStore = createWithEqualityFn<UIStore>()(
         setTemplateId: (value) =>
           withStoreErrorBoundary(logger, 'setTemplateId', () =>
             set(
-              (state) => ({ templateId: resolveSetStateAction(value, state.templateId) }),
+              (state) => {
+                const next = resolveSetStateAction(value, state.templateId);
+                return {
+                  templateId: next,
+                  uiRevision: state.uiRevision + Number(next !== state.templateId),
+                };
+              },
               false,
               'ui/setTemplateId',
             ),
@@ -101,7 +142,13 @@ export const useUIStore = createWithEqualityFn<UIStore>()(
         setCustomTemplates: (value) =>
           withStoreErrorBoundary(logger, 'setCustomTemplates', () =>
             set(
-              (state) => ({ customTemplates: resolveSetStateAction(value, state.customTemplates) }),
+              (state) => {
+                const next = resolveSetStateAction(value, state.customTemplates);
+                return {
+                  customTemplates: next,
+                  uiRevision: state.uiRevision + Number(next !== state.customTemplates),
+                };
+              },
               false,
               'ui/setCustomTemplates',
             ),
@@ -143,16 +190,44 @@ export const useUIStore = createWithEqualityFn<UIStore>()(
               'ui/resetPanels',
             ),
           ),
+        replaceUIState: (next) =>
+          withStoreErrorBoundary(logger, 'replaceUIState', () =>
+            set(
+              (state) => {
+                const nextTemplates = [...next.customTemplates];
+                const safeTemplateId = resolveSafeTemplateId(next.templateId, nextTemplates);
+                syncDocumentTheme(next.theme);
+                return {
+                  theme: next.theme,
+                  templateId: safeTemplateId,
+                  customTemplates: nextTemplates,
+                  templatePanelOpen: next.resetPanels ? false : state.templatePanelOpen,
+                  modulePanelOpen: next.resetPanels ? false : state.modulePanelOpen,
+                  mobileView: next.mobileView ?? state.mobileView,
+                  uiRevision: state.uiRevision + 1,
+                };
+              },
+              false,
+              'ui/replaceUIState',
+            ),
+          ),
       }),
       {
         name: UI_STORE_PERSIST_KEY,
         version: UI_STORE_PERSIST_VERSION,
-        storage: createJSONStorage(() => uiStorage),
-        migrate: (persistedState) =>
-          sanitizePersistedUIStoreState(persistedState, (error) => {
+        storage: uiPersistStorage,
+        migrate: (persistedState, version) => {
+          if (version > UI_STORE_PERSIST_VERSION) {
+            throw new StorageIssueError(
+              'corrupt',
+              `UI store version ${version} is newer than supported version ${UI_STORE_PERSIST_VERSION}.`,
+            );
+          }
+          return sanitizePersistedUIStoreState(persistedState, (error) => {
             uiStorage.preserveExistingBeforeNextWrite();
             reportUIStorageIssue(error);
-          }),
+          });
+        },
         merge: (persistedState, currentState) => {
           if (persistedState === undefined) return currentState;
           try {
@@ -164,8 +239,12 @@ export const useUIStore = createWithEqualityFn<UIStore>()(
               }),
             };
           } catch (error) {
-            uiStorage.blockWrites();
-            throw error;
+            const issue =
+              error instanceof StorageIssueError
+                ? error
+                : new StorageIssueError('corrupt', 'UI store merge failed.', { cause: error });
+            uiStorage.blockWrites(issue);
+            throw issue;
           }
         },
         partialize: ({ theme, templateId, customTemplates }) => ({
@@ -176,26 +255,37 @@ export const useUIStore = createWithEqualityFn<UIStore>()(
         onRehydrateStorage: () => (state, error) => {
           if (error) {
             logger.error('UI store rehydration failed', error);
-            uiStorage.blockWrites();
-            reportUIStorageIssue(
+            const issue =
               error instanceof StorageIssueError
                 ? error
                 : new StorageIssueError('corrupt', 'UI store rehydration failed.', {
                     cause: error,
-                  }),
-            );
+                  });
+            if (issue.kind !== 'unavailable') {
+              uiStorage.blockWrites(issue);
+            }
+            uiStorage.markHydration('error', issue);
+            reportUIStorageIssue(issue);
             return;
           }
           if (state) {
             syncDocumentTheme(state.theme);
           }
+          uiStorage.markHydration('hydrated');
           logger.info('UI store rehydrated');
         },
       },
     ),
-    { name: 'ui-store' },
+    {
+      name: 'ui-store',
+      enabled: Boolean(import.meta.env?.DEV) && import.meta.env?.MODE !== 'test',
+    },
   ),
 );
+
+registerStorageRehydrator(UI_STORE_PERSIST_KEY, async () => {
+  await useUIStore.persist?.rehydrate();
+});
 
 export const useUIState = () =>
   useUIStore(
@@ -220,6 +310,7 @@ export const useUIActions = () =>
       setModulePanelOpen: state.setModulePanelOpen,
       setMobileView: state.setMobileView,
       resetPanels: state.resetPanels,
+      replaceUIState: state.replaceUIState,
     }),
     shallow,
   );

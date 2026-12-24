@@ -1,6 +1,7 @@
 export type ProviderConfig = {
   baseUrl: string;
   model: string;
+  timeoutMs?: number;
 };
 
 export type RuntimeCredentials = {

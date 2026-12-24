@@ -33,30 +33,36 @@ export const EducationSection = ({
             key={edu.id}
             ref={setSectionRef('education', edu.id)}
             className={cn(
-              'rounded-2xl border border-transparent px-4 py-4 text-sm shadow-xs transition hover:-translate-y-0.5',
+              'min-w-0 rounded-2xl border border-transparent px-4 py-4 text-sm shadow-xs transition hover:-translate-y-0.5 print:shadow-none',
               variant.card,
             )}
             style={themeStyles.card}
           >
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+            <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-center print:justify-between">
+              <div className="min-w-0">
                 <h4
-                  className={cn('text-base font-semibold', variant.heading)}
+                  className={cn('text-base font-semibold break-words', variant.heading)}
                   style={themeStyles.heading}
                 >
                   {edu.school || t('preview.placeholders.school')}
                 </h4>
-                <p className={cn('text-sm', variant.metaValue)} style={themeStyles.text}>
+                <p
+                  className={cn('text-sm break-words', variant.metaValue)}
+                  style={themeStyles.text}
+                >
                   {edu.degree || t('preview.placeholders.degree')}
                 </p>
               </div>
-              <p className={cn('text-xs', variant.timelineMeta)} style={themeStyles.muted}>
+              <p className={cn('shrink-0 text-xs', variant.timelineMeta)} style={themeStyles.muted}>
                 {[edu.startDate, edu.endDate].filter(Boolean).join(' – ')}
               </p>
             </div>
             {edu.details && (
               <p
-                className={cn('mt-2 text-sm leading-6', variant.metaValue)}
+                className={cn(
+                  'mt-2 text-sm leading-6 break-words whitespace-pre-wrap',
+                  variant.metaValue,
+                )}
                 style={themeStyles.text}
               >
                 {edu.details}

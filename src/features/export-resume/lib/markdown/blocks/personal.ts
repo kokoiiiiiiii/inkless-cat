@@ -1,20 +1,20 @@
 import type { ResumeData } from '@entities/resume';
 import { normalizeExternalUrl } from '@shared/lib/urls';
 
-import { escapeMarkdownText } from '../../formatters';
+import { escapeMarkdownInline, escapeMarkdownText } from '../../formatters';
 import type { IncludePredicate, MarkdownContext } from '../types';
 
 export const renderPersonalBlock = (resume: ResumeData, ctx: MarkdownContext): string[] => {
   const { personal } = resume;
   const nameFallback = ctx.translate('exporter.markdown.nameFallback', 'Name');
-  const lines: string[] = [`# ${escapeMarkdownText(personal.fullName || nameFallback)}`];
-  if (personal.title) {
-    lines.push(`**${escapeMarkdownText(personal.title)}**`);
+  const lines: string[] = [`# ${escapeMarkdownInline(personal.fullName || nameFallback)}`];
+  if (personal.title?.trim()) {
+    lines.push(`**${escapeMarkdownInline(personal.title)}**`);
   }
   lines.push('');
 
   const contact = [personal.email, personal.phone, personal.location]
-    .map((item) => (item ? escapeMarkdownText(item) : item))
+    .map((item) => (item?.trim() ? escapeMarkdownInline(item) : ''))
     .filter(Boolean)
     .join(ctx.inlineSeparator);
   if (contact) {
@@ -27,8 +27,8 @@ export const renderPersonalBlock = (resume: ResumeData, ctx: MarkdownContext): s
       const value = typeof item?.value === 'string' ? item.value.trim() : '';
       if (!label && !value) return '';
       return label
-        ? `${escapeMarkdownText(label)}${ctx.colon}${escapeMarkdownText(value)}`
-        : escapeMarkdownText(value);
+        ? `${escapeMarkdownInline(label)}${ctx.colon}${escapeMarkdownInline(value)}`
+        : escapeMarkdownInline(value);
     })
     .filter(Boolean);
 
@@ -47,12 +47,12 @@ export const renderSummaryBlock = (
   if (!includeSection('summary')) {
     return [];
   }
-  const summary = resume.personal.summary;
+  const summary = resume.personal.summary?.trim();
   if (!summary) {
     return [];
   }
   const heading = ctx.translate('exporter.markdown.summaryHeading', 'Summary');
-  return [`## ${escapeMarkdownText(heading)}`, escapeMarkdownText(summary)];
+  return [`## ${escapeMarkdownInline(heading)}`, escapeMarkdownText(summary)];
 };
 
 export const renderSocialsBlock = (
@@ -65,12 +65,22 @@ export const renderSocialsBlock = (
   }
   const heading = ctx.translate('exporter.markdown.socialsHeading', 'Socials & Links');
   const labelFallback = ctx.translate('exporter.markdown.socialsLabelFallback', 'Platform');
-  const lines = [`## ${escapeMarkdownText(heading)}`];
+  const itemLines: string[] = [];
   for (const social of resume.socials) {
-    const label = escapeMarkdownText(social.label || labelFallback);
+    const rawLabel = social.label?.trim() ?? '';
     const safeUrl = normalizeExternalUrl(social.url);
-    const visibleUrl = escapeMarkdownText(safeUrl ?? social.url ?? '');
-    lines.push(`- ${label}${ctx.colon}${visibleUrl}`.trimEnd());
+    if (!safeUrl && !rawLabel) {
+      continue;
+    }
+    const label = escapeMarkdownInline(rawLabel || labelFallback);
+    if (safeUrl) {
+      itemLines.push(`- ${label}${ctx.colon}${escapeMarkdownText(safeUrl)}`);
+    } else {
+      itemLines.push(`- ${label}`);
+    }
   }
-  return lines;
+  if (itemLines.length === 0) {
+    return [];
+  }
+  return [`## ${escapeMarkdownInline(heading)}`, ...itemLines];
 };

@@ -8,8 +8,12 @@ import {
 import type { ResumeTemplate } from '@entities/template';
 import { useUIStore } from '@entities/ui';
 import {
+  clearLegacyMigrationBlock,
+  getLegacyMigrationError,
+  isLegacyMigrationBlocked,
   migrateWorkspace,
   reportPersistenceIssue,
+  restoreLegacyMigrationBlock,
   RESUME_STORE_PERSIST_VERSION,
   UI_STORE_PERSIST_VERSION,
 } from '@entities/workspace';
@@ -22,6 +26,7 @@ import {
   StorageIssueError,
   UI_STORE_PERSIST_KEY,
 } from '@shared/lib/storage';
+import { getRegisteredStorage } from '@shared/lib/store';
 import { useCallback } from 'react';
 
 export type PreparedImport =
@@ -40,7 +45,7 @@ export type PreparedImport =
     };
 
 export type PreparedImportResult = Result<PreparedImport, AppError>;
-export type ImportResult = Result<{ kind: PreparedImport['kind'] }, AppError>;
+export type ImportResult = Result<{ kind: PreparedImport['kind']; persisted: boolean }, AppError>;
 
 const isWorkspacePayload = (value: unknown): value is { resume: unknown } =>
   Boolean(value && typeof value === 'object' && !Array.isArray(value) && 'resume' in value);
@@ -66,14 +71,18 @@ const persistedStateMatches = (
   version: number,
   expectedState: unknown,
 ): boolean => {
-  const raw = storage.getItem(key);
-  if (!raw) return false;
-  const parsed: unknown = JSON.parse(raw);
-  return (
-    isRecord(parsed) &&
-    parsed.version === version &&
-    JSON.stringify(canonicalize(parsed.state)) === JSON.stringify(canonicalize(expectedState))
-  );
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return false;
+    const parsed: unknown = JSON.parse(raw);
+    return (
+      isRecord(parsed) &&
+      parsed.version === version &&
+      JSON.stringify(canonicalize(parsed.state)) === JSON.stringify(canonicalize(expectedState))
+    );
+  } catch {
+    return false;
+  }
 };
 
 export const useImportResume = () => {
@@ -131,6 +140,12 @@ export const useImportResume = () => {
     const previousResumeState = useResumeStore.getState();
     const previousUIState = useUIStore.getState();
     const durableStorage = getLocalStorage();
+    const resumeStorage = getRegisteredStorage(RESUME_STORE_PERSIST_KEY);
+    const uiStorage = getRegisteredStorage(UI_STORE_PERSIST_KEY);
+    const wasResumeBlocked = resumeStorage?.isWritesBlocked() ?? false;
+    const wasUIBlocked = uiStorage?.isWritesBlocked() ?? false;
+    const wasLegacyBlocked = isLegacyMigrationBlocked();
+    const previousLegacyError = getLegacyMigrationError();
     const keysToVerify =
       prepared.kind === 'workspace'
         ? [RESUME_STORE_PERSIST_KEY, UI_STORE_PERSIST_KEY]
@@ -139,8 +154,9 @@ export const useImportResume = () => {
 
     if (durableStorage) {
       try {
-        for (const key of keysToVerify)
+        for (const key of keysToVerify) {
           previousPersistedValues.set(key, durableStorage.getItem(key));
+        }
       } catch (error) {
         const issue = new StorageIssueError(
           'read',
@@ -149,7 +165,7 @@ export const useImportResume = () => {
             cause: error,
           },
         );
-        reportPersistenceIssue(issue);
+        reportPersistenceIssue(issue, 'import');
         return err(
           createAppError(
             'IMPORT_FAILED',
@@ -163,10 +179,24 @@ export const useImportResume = () => {
     }
 
     const restorePreviousState = () => {
+      // Prevent rollback setState calls from overwriting raw localStorage snapshots
+      // while we restore both in-memory state and persisted bytes cleanly.
+      resumeStorage?.blockWrites();
+      if (prepared.kind === 'workspace') {
+        uiStorage?.blockWrites();
+      }
+
       useResumeStore.setState({
         resume: previousResumeState.resume,
         activeSections: previousResumeState.activeSections,
         hasResumeChanges: previousResumeState.hasResumeChanges,
+        workspaceGeneration: previousResumeState.workspaceGeneration,
+        workspaceRevision: previousResumeState.workspaceRevision,
+        personalSummaryRevision: previousResumeState.personalSummaryRevision,
+        past: previousResumeState.past,
+        future: previousResumeState.future,
+        canUndo: previousResumeState.canUndo,
+        canRedo: previousResumeState.canRedo,
       });
       useUIStore.setState({
         theme: previousUIState.theme,
@@ -175,6 +205,7 @@ export const useImportResume = () => {
         templatePanelOpen: previousUIState.templatePanelOpen,
         modulePanelOpen: previousUIState.modulePanelOpen,
         mobileView: previousUIState.mobileView,
+        uiRevision: previousUIState.uiRevision,
       });
       try {
         document.documentElement.classList.toggle('dark', previousUIState.theme === 'dark');
@@ -182,62 +213,131 @@ export const useImportResume = () => {
       } catch {
         // State rollback is still complete if the document is unavailable.
       }
-      if (!durableStorage) return;
-      for (const [key, raw] of previousPersistedValues) {
-        try {
-          if (raw === null) durableStorage.removeItem(key);
-          else durableStorage.setItem(key, raw);
-        } catch (error) {
-          reportPersistenceIssue(
-            new StorageIssueError(
-              'write',
-              'Previous saved data could not be restored after import.',
-              {
-                cause: error,
-              },
-            ),
-          );
+
+      if (durableStorage) {
+        for (const [key, raw] of previousPersistedValues) {
+          try {
+            if (raw === null) durableStorage.removeItem(key);
+            else durableStorage.setItem(key, raw);
+          } catch (error) {
+            reportPersistenceIssue(
+              new StorageIssueError(
+                'write',
+                'Previous saved data could not be restored after import.',
+                {
+                  cause: error,
+                },
+              ),
+              'import',
+            );
+          }
         }
+      }
+
+      if (wasLegacyBlocked) {
+        restoreLegacyMigrationBlock(previousLegacyError);
+      }
+      if (!wasResumeBlocked) {
+        resumeStorage?.unblockWrites();
+      }
+      if (prepared.kind === 'workspace' && !wasUIBlocked) {
+        uiStorage?.unblockWrites();
       }
     };
 
     try {
-      useResumeStore.getState().replaceState(prepared.resume, prepared.activeSections);
-      if (prepared.kind === 'workspace') {
-        const ui = useUIStore.getState();
-        ui.setTheme(prepared.theme);
-        ui.setCustomTemplates(prepared.customTemplates);
-        ui.setTemplateId(prepared.templateId);
-        ui.resetPanels();
-        ui.setMobileView('editor');
-      }
-
       if (durableStorage) {
-        const nextResume = useResumeStore.getState();
-        const resumeMatches = persistedStateMatches(
-          durableStorage,
-          RESUME_STORE_PERSIST_KEY,
-          RESUME_STORE_PERSIST_VERSION,
-          { resume: nextResume.resume, activeSections: nextResume.activeSections },
-        );
-        const uiMatches =
-          prepared.kind === 'resume' ||
-          persistedStateMatches(durableStorage, UI_STORE_PERSIST_KEY, UI_STORE_PERSIST_VERSION, {
-            theme: useUIStore.getState().theme,
-            templateId: useUIStore.getState().templateId,
-            customTemplates: useUIStore.getState().customTemplates,
-          });
-        if (!resumeMatches || !uiMatches) {
-          throw new StorageIssueError(
-            'write',
-            'The imported data was not saved consistently across browser stores.',
-          );
+        if (wasLegacyBlocked) {
+          clearLegacyMigrationBlock();
+        }
+        if (wasResumeBlocked) {
+          resumeStorage?.unblockWrites();
+        }
+        resumeStorage?.forceNextWrite();
+
+        if (prepared.kind === 'workspace') {
+          if (wasUIBlocked) {
+            uiStorage?.unblockWrites();
+          }
+          uiStorage?.forceNextWrite();
         }
       }
-      return ok({ kind: prepared.kind });
+
+      useResumeStore.getState().replaceState(prepared.resume, prepared.activeSections, {
+        history: prepared.kind === 'workspace' ? 'clear' : 'push',
+      });
+      if (prepared.kind === 'workspace') {
+        useUIStore.getState().replaceUIState({
+          theme: prepared.theme,
+          templateId: prepared.templateId,
+          customTemplates: prepared.customTemplates,
+          resetPanels: true,
+          mobileView: 'editor',
+        });
+      }
+
+      if (!durableStorage) {
+        reportPersistenceIssue(
+          new StorageIssueError(
+            'unavailable',
+            'Browser storage is unavailable. Imported data is only in this session.',
+          ),
+          'import',
+        );
+        return ok({ kind: prepared.kind, persisted: false });
+      }
+
+      const resumeWriteOutcome = resumeStorage?.getLastWriteOutcome();
+      const uiWriteOutcome =
+        prepared.kind === 'workspace' ? uiStorage?.getLastWriteOutcome() : undefined;
+
+      if (resumeWriteOutcome && !resumeWriteOutcome.ok) {
+        throw (
+          resumeWriteOutcome.error ??
+          new StorageIssueError('write', 'Imported resume could not be saved locally.')
+        );
+      }
+      if (uiWriteOutcome && !uiWriteOutcome.ok) {
+        throw (
+          uiWriteOutcome.error ??
+          new StorageIssueError(
+            'write',
+            'Imported workspace UI settings could not be saved locally.',
+          )
+        );
+      }
+
+      const nextResume = useResumeStore.getState();
+      const resumeMatches = persistedStateMatches(
+        durableStorage,
+        RESUME_STORE_PERSIST_KEY,
+        RESUME_STORE_PERSIST_VERSION,
+        { resume: nextResume.resume, activeSections: nextResume.activeSections },
+      );
+      const nextUI = useUIStore.getState();
+      const uiMatches =
+        prepared.kind === 'resume' ||
+        persistedStateMatches(durableStorage, UI_STORE_PERSIST_KEY, UI_STORE_PERSIST_VERSION, {
+          theme: nextUI.theme,
+          templateId: nextUI.templateId,
+          customTemplates: nextUI.customTemplates,
+        });
+      if (!resumeMatches || !uiMatches) {
+        throw new StorageIssueError(
+          'write',
+          'The imported data was not saved consistently across browser stores.',
+        );
+      }
+
+      resumeStorage?.markHydration('hydrated');
+      if (prepared.kind === 'workspace') {
+        uiStorage?.markHydration('hydrated');
+      }
+
+      return ok({ kind: prepared.kind, persisted: true });
     } catch (error) {
       restorePreviousState();
-      if (error instanceof StorageIssueError) reportPersistenceIssue(error);
+      if (error instanceof StorageIssueError) reportPersistenceIssue(error, 'import');
       return err(
         createAppError(
           'IMPORT_FAILED',
@@ -250,5 +350,19 @@ export const useImportResume = () => {
     }
   }, []);
 
-  return { prepareImportFromObject, prepareImportFromJson, commitPreparedImport };
+  const recoverWithImport = useCallback(
+    (content: string): ImportResult => {
+      const prepared = prepareImportFromJson(content);
+      if (isErr(prepared)) return err(prepared.error);
+      return commitPreparedImport(prepared.value);
+    },
+    [commitPreparedImport, prepareImportFromJson],
+  );
+
+  return {
+    prepareImportFromObject,
+    prepareImportFromJson,
+    commitPreparedImport,
+    recoverWithImport,
+  };
 };

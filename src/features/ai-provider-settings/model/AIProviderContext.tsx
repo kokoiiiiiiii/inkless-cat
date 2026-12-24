@@ -3,6 +3,7 @@ import {
   type ChatCompletionResult,
   type ChatMessage,
   type CompleteOptions,
+  isLocalProviderBaseUrl,
   openAICompatibleClient,
   type ProviderConfig,
   type ProviderConnectionStatus,
@@ -191,7 +192,11 @@ export const AIProviderProvider = ({
 
   const validationError = useMemo(() => getValidationError(form), [form]);
   const hasAnyValue = Boolean(form.baseUrl || form.model || form.apiKey);
-  const isComplete = Boolean(form.baseUrl.trim() && form.model.trim() && form.apiKey.trim());
+  const isComplete = Boolean(
+    form.baseUrl.trim() &&
+      form.model.trim() &&
+      (form.apiKey.trim() || isLocalProviderBaseUrl(form.baseUrl)),
+  );
   const settingsConnectionStatus = useMemo(
     () => getConnectionStatus(hasAnyValue, isComplete, testState, validationError),
     [hasAnyValue, isComplete, testState, validationError],
@@ -202,7 +207,7 @@ export const AIProviderProvider = ({
 
   const saveForSession = useCallback(() => {
     const currentForm = formRef.current;
-    const config = { baseUrl: currentForm.baseUrl, model: currentForm.model };
+    const config = { baseUrl: currentForm.baseUrl.trim(), model: currentForm.model.trim() };
     const credentials = { apiKey: currentForm.apiKey };
 
     try {
@@ -341,6 +346,9 @@ export const AIProviderProvider = ({
       runBusinessRequest(options, (saved, signal) =>
         client.complete(saved.config, saved.credentials, messages, {
           ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+          ...(options.maxResponseBytes === undefined
+            ? {}
+            : { maxResponseBytes: options.maxResponseBytes }),
           signal,
         }),
       ),
@@ -353,6 +361,9 @@ export const AIProviderProvider = ({
         client.streamComplete(saved.config, saved.credentials, messages, {
           ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
           ...(options.idleTimeoutMs === undefined ? {} : { idleTimeoutMs: options.idleTimeoutMs }),
+          ...(options.firstByteTimeoutMs === undefined
+            ? {}
+            : { firstByteTimeoutMs: options.firstByteTimeoutMs }),
           ...(options.maxOutputCodeUnits === undefined
             ? {}
             : { maxOutputCodeUnits: options.maxOutputCodeUnits }),

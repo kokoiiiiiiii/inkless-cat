@@ -54,6 +54,22 @@ const AIWorkspaceDock = ({
     if (node) inlineMountSnapshotRef.current = node;
   }, []);
   const isSupported = Boolean(fieldContext?.aiTarget);
+  const currentFieldId = fieldContext?.fieldId ?? null;
+  const previousContextRef = useRef<{ moduleKey: StudioModuleKey; fieldId: string | null }>({
+    moduleKey,
+    fieldId: currentFieldId,
+  });
+
+  useEffect(() => {
+    const previous = previousContextRef.current;
+    if (previous.moduleKey !== moduleKey || previous.fieldId !== currentFieldId) {
+      previousContextRef.current = { moduleKey, fieldId: currentFieldId };
+      const mountNode = inlineMountSnapshotRef.current;
+      if (mountNode && currentFieldId !== 'personal.summary') {
+        closeInlineRef.current(mountNode);
+      }
+    }
+  }, [currentFieldId, moduleKey]);
 
   useEffect(() => {
     return () => {
@@ -216,7 +232,10 @@ const AIWorkspaceDock = ({
           <div className="pc-ai-inline-error" role="alert">
             <span>{t('common.featureFailedLoad')}</span>
             <button type="button" onClick={() => void openProviderSettings()}>
-              {t('common.reloadPage')}
+              {t('common.retry')}
+            </button>
+            <button type="button" onClick={() => setSettingsLoadFailed(false)}>
+              {t('common.cancel')}
             </button>
           </div>
         )}

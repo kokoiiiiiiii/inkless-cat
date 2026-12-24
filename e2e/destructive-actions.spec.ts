@@ -193,7 +193,9 @@ test('all modules stay disabled after workspace round trip and refresh', async (
 
   page.once('dialog', async (dialog) => dialog.accept());
   await page.getByRole('button', { name: '清空' }).click();
+  await expect(page.getByRole('textbox', { name: '姓名' })).toHaveValue('');
   await uploadJsonThroughUI(page, 'empty-sections.workspace.json', JSON.stringify(workspace));
+  await expectResumeSaved(page, workspace.resume.personal.fullName ?? '');
   await page.reload();
   await page.getByRole('button', { name: '展开模块管理' }).click();
   await expect(page.getByText('暂无启用的模块')).toBeVisible();

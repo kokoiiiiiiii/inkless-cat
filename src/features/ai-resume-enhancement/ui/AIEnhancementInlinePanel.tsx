@@ -3,7 +3,7 @@ import './AIEnhancementInlinePanel.css';
 
 import { useResumeStore } from '@entities/resume';
 import { useI18n } from '@shared/i18n';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 
 import { diffText } from '../lib/diffText';
 import { readEnhancementTarget } from '../lib/targetResolver';
@@ -11,6 +11,7 @@ import { validateEditedCandidate } from '../lib/validateEnhancementResult';
 import { useAIResumeEnhancementContext } from '../model/AIResumeEnhancementContext';
 import type {
   AIEnhancementFieldValue,
+  AIEnhancementMode,
   AIEnhancementSession,
   AIEnhancementTarget,
 } from '../model/types';
@@ -66,11 +67,16 @@ const AIEnhancementInlinePanel = ({
   const currentResume = useResumeStore((state) => state.resume);
   const currentWorkspaceGeneration = useResumeStore((state) => state.workspaceGeneration);
   const generateButtonRef = useRef<HTMLButtonElement | null>(null);
+  const modeSelectId = useId();
+  const candidateDraftId = useId();
+  const [selectedMode, setSelectedMode] = useState<AIEnhancementMode>('professional');
   const [terminalState, setTerminalState] = useState<TerminalState>(null);
   const [terminalValue, setTerminalValue] = useState<string | null>(null);
   const [requestSourceRevision, setRequestSourceRevision] = useState<number | null>(null);
   const { session } = controller;
   const inlineSession = session?.target.kind === target.kind ? session : null;
+  const activeMode = inlineSession?.mode ?? selectedMode;
+  const modeKeys: AIEnhancementMode[] = ['professional', 'concise', 'expand', 'outcome'];
   const lifecycleStatus = inlineSession?.status as string | undefined;
   const currentTarget = readEnhancementTarget(currentResume, target);
   const currentSourceValue = currentTarget.status === 'found' ? currentTarget.value : null;
@@ -130,6 +136,18 @@ const AIEnhancementInlinePanel = ({
     terminalValue ??
     (controllerTerminalState === 'ACCEPTED' ? (inlineSession?.candidate ?? null) : null);
 
+  const handleModeChange = useCallback(
+    (nextMode: AIEnhancementMode) => {
+      setSelectedMode(nextMode);
+      if (inlineSession) {
+        setTerminalState(null);
+        setTerminalValue(null);
+        controller.setMode(nextMode);
+      }
+    },
+    [controller, inlineSession],
+  );
+
   const handleGenerate = useCallback(() => {
     const opener = generateButtonRef.current;
     if (!opener || isGenerating || !sourceText.trim()) return;
@@ -147,13 +165,18 @@ const AIEnhancementInlinePanel = ({
         sourceRevision,
         selectionRange,
       });
+      if (selectedMode !== 'professional') {
+        controller.setMode(selectedMode);
+      }
     }
     void controller.generate(locale === 'en' ? 'en' : 'zh-CN');
   }, [
     controller,
+    inlineSession,
     isGenerating,
     locale,
     onConfigureProvider,
+    selectedMode,
     selectionRange,
     sourceRevision,
     sourceText,
@@ -247,6 +270,27 @@ const AIEnhancementInlinePanel = ({
         <span className="ai-enhancement-inline__source-label">{t('aiEnhancement.original')}</span>
       </header>
 
+      <div className="ai-enhancement-inline__mode">
+        <label htmlFor={modeSelectId}>{t('aiEnhancement.modeLabel')}</label>
+        <select
+          id={modeSelectId}
+          className="ai-enhancement-inline__mode-select"
+          data-testid="pc-ai-inline-mode"
+          value={activeMode}
+          disabled={isGenerating}
+          onChange={(event) => handleModeChange(event.currentTarget.value as AIEnhancementMode)}
+        >
+          {modeKeys.map((mode) => (
+            <option key={mode} value={mode}>
+              {t(`aiEnhancement.modes.${mode}.label`)}
+            </option>
+          ))}
+        </select>
+        <p className="ai-enhancement-inline__hint">
+          {t(`aiEnhancement.modes.${activeMode}.description`)}
+        </p>
+      </div>
+
       <div className="ai-enhancement-inline__source" data-testid="pc-ai-inline-source">
         <strong>{t('aiEnhancement.original')}</strong>
         <p>
@@ -284,11 +328,11 @@ const AIEnhancementInlinePanel = ({
           <span className="ai-enhancement-inline__suggestion-label">
             {t('aiEnhancement.suggestion')}
           </span>
-          <label className="ai-enhancement-inline__draft-label" htmlFor="ai-enhancement-draft">
+          <label className="ai-enhancement-inline__draft-label" htmlFor={candidateDraftId}>
             {t('aiEnhancement.suggestion')}
           </label>
           <textarea
-            id="ai-enhancement-draft"
+            id={candidateDraftId}
             className="ai-enhancement-inline__candidate"
             data-testid="pc-ai-inline-candidate"
             value={inlineSession.candidate}
@@ -413,7 +457,17 @@ const AIEnhancementInlinePanel = ({
         )}
       </div>
 
-      <p className="ai-enhancement-inline__privacy">{t('aiEnhancement.privacyNotice')}</p>
+      <div className="ai-enhancement-inline__privacy">
+        <p>{t('aiEnhancement.privacyNotice')}</p>
+        {controller.isConfigured && controller.providerConfiguration && (
+          <p
+            className="ai-enhancement-inline__endpoint"
+            data-testid="ai-enhancement-provider-disclosure"
+          >
+            {controller.providerConfiguration.model} · {controller.providerConfiguration.baseUrl}
+          </p>
+        )}
+      </div>
     </section>
   );
 };

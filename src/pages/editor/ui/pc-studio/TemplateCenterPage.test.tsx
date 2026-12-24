@@ -527,4 +527,47 @@ describe('TemplateCenterPage', () => {
       screen.getByRole('heading', { name: 'Template Gallery', level: 1 }),
     );
   });
+
+  it('applies templates directly from gallery, details, and live preview when onApplyTemplate is provided and searches localized built-in names', () => {
+    const onApplyTemplate = vi.fn();
+    const systemBuiltIns = [
+      makeTemplate('modern-blue', '现代蓝', '适合科技互联网岗位'),
+      makeTemplate('dark-contrast', '暗黑质感', '深浅对比强化视觉风格', 'classic'),
+    ];
+    render(
+      <TemplateCenterPage
+        builtInTemplates={systemBuiltIns}
+        customTemplates={[]}
+        resume={createEmptyResume()}
+        activeSections={[]}
+        currentTemplateId="modern-blue"
+        displayedFallbackTemplateName="Modern Blue"
+        onBackToWorkspace={vi.fn()}
+        onManageTemplates={vi.fn()}
+        onApplyTemplate={onApplyTemplate}
+      />,
+      { wrapper },
+    );
+
+    expect(document.querySelector('#pc-template-center')).not.toBeNull();
+    const search = screen.getByTestId('pc-template-search');
+    fireEvent.change(search, { target: { value: 'Modern Blue' } });
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Modern Blue' })).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('pc-template-apply-dark-contrast'));
+    expect(onApplyTemplate).toHaveBeenCalledWith(systemBuiltIns[1]);
+
+    const darkCard = screen
+      .getAllByRole('article')
+      .find((card) => card.dataset.templateId === 'dark-contrast');
+    fireEvent.click(within(darkCard!).getByRole('button', { name: 'View Details' }));
+    fireEvent.click(screen.getByTestId('pc-template-detail-apply'));
+    expect(onApplyTemplate).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Live Preview' }));
+    fireEvent.click(screen.getByTestId('pc-template-preview-apply'));
+    expect(onApplyTemplate).toHaveBeenCalledTimes(3);
+  });
 });

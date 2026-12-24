@@ -11,6 +11,8 @@ export const topbar = {
   themeLight: 'Light Mode',
   themeDark: 'Dark Mode',
   toggleLang: '中文',
+  backToStudio: 'PC Studio',
+  exportJson: 'Export Resume JSON',
   importError: 'Import failed. Please ensure the file is a valid JSON resume.',
   logoAlt: 'Inkless Cat logo',
   subtitle: 'Inkless Cat Resume Editor',

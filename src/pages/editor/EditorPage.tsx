@@ -1,7 +1,14 @@
+import { WorkspaceStorageBanner } from '@features/editor-shell';
+
 import { EditorPageShell } from './ui/EditorPageShell';
 
 function EditorPage() {
-  return <EditorPageShell />;
+  return (
+    <>
+      <WorkspaceStorageBanner />
+      <EditorPageShell />
+    </>
+  );
 }
 
 export default EditorPage;

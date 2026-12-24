@@ -10,16 +10,33 @@ export const downloadBlob = (
   type: string,
   filename: string,
 ): Result<void, AppError> => {
+  let url: string | null = null;
+  let link: HTMLAnchorElement | null = null;
   try {
     const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    url = URL.createObjectURL(blob);
+    link = document.createElement('a');
     link.href = url;
     link.download = filename;
+    link.rel = 'noopener';
+    link.style.display = 'none';
+    document.body?.append(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    const revokeTarget = url;
+    globalThis.setTimeout(() => {
+      URL.revokeObjectURL(revokeTarget);
+    }, 1000);
     return ok(void 0);
   } catch (error) {
+    link?.remove();
+    if (url) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Ignore secondary revoke errors after download failure.
+      }
+    }
     return err(
       createAppError('EXPORT_FAILED', `Failed to download "${filename}".`, {
         cause: error,

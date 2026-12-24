@@ -24,6 +24,7 @@ export const resume = {
     value: '内容',
     mode: '内容类型',
     photo: '头像',
+    highlights: '亮点与成果',
   },
   placeholders: {
     socials: {
@@ -49,6 +50,7 @@ export const resume = {
       name: '项目名称',
       role: '角色 / 负责范围',
       summary: '简要说明项目背景、亮点与成果',
+      highlights: '每行一个项目亮点或成果',
       link: 'https://项目链接（可选）',
     },
     skills: {

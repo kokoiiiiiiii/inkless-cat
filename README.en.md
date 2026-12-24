@@ -177,12 +177,13 @@ Example:
 
 ## Data & Privacy
 
-This is a pure front‑end application — no servers, no databases. Your resume never leaves your browser. Official persisted keys are:
-
-- `inkless-cat/resume-store`
-- `inkless-cat/ui-store`
-
-Legacy keys such as `inkless-cat-data` and `resume-studio-data` are read only during migration and removed after a successful upgrade.
+- **Local-first with no Inkless Cat backend**: Core resume editing, local persistence, JSON/Markdown import/export, and PDF printing run entirely in your browser with no Inkless Cat servers or databases, and never upload data to Inkless Cat.
+- **Optional BYOK AI features**: When you explicitly configure an OpenAI-compatible AI provider (such as OpenAI, DeepSeek, OpenRouter, Azure OpenAI, or a local Ollama/vLLM server) in AI Settings and trigger AI Enhancement, AI Interview follow-ups, Fact Extraction, or Draft Polish, **the selected resume fields or interview answers are sent directly from your browser to the API endpoint you configured**, subject to that provider's privacy policy (or stay local when using a loopback `localhost` / `127.0.0.1` endpoint).
+- **Session-memory-only API keys**: API keys stay strictly in page-session memory and are never written to `localStorage`, `sessionStorage`, or exported Resume/Workspace JSON files; they are cleared when you reload or close the tab.
+- Official persisted keys:
+  - `inkless-cat/resume-store`
+  - `inkless-cat/ui-store`
+- Legacy keys such as `inkless-cat-data` and `resume-studio-data` are read only during migration and removed after a successful upgrade.
 
 ## Roadmap
 

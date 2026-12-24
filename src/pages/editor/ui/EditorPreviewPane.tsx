@@ -45,7 +45,7 @@ export const EditorPreviewPane = ({
     </div>
     <div
       ref={scrollRef}
-      className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2 print:min-h-0 print:flex-none print:overflow-visible print:pr-0"
+      className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2 print:min-h-0 print:flex-none print:overflow-visible print:pr-0"
     >
       <ResumePreview
         resume={resume}
